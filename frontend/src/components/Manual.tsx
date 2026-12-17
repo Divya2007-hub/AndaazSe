@@ -85,9 +85,11 @@ export default function Manual({
             <label>
               Unit
               <select name="unit">
-                {["g", "kg", "ml", "litre", "tsp", "tbsp", "piece"].map((u) => (
-                  <option key={u}>{u}</option>
-                ))}
+                {["g", "kg", "ml", "litre", "tsp", "tbsp", "cup", "piece"].map(
+                  (u) => (
+                    <option key={u}>{u}</option>
+                  ),
+                )}
               </select>
             </label>
           </div>

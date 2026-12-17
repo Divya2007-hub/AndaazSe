@@ -24,7 +24,7 @@ class Event(Input):
     ingredient: str | None = Field(None, min_length=1)
     replacement: str | None = Field(None, min_length=1)
     quantity: Decimal | None = Field(None, gt=0, max_digits=14, decimal_places=6)
-    unit: Literal["kg", "g", "l", "litre", "ml", "tsp", "tbsp", "piece"] | None = None
+    unit: Literal["kg", "g", "l", "litre", "ml", "tsp", "tbsp", "cup", "piece"] | None = None
     estimated: bool = False
     target: UUID | None = None
 

@@ -1,3 +1,4 @@
+import { Estimate } from "./Quantities";
 import type { State, Proposal } from "../types";
 import { useState } from "react";
 import { Check, NotebookPen } from "lucide-react";
@@ -67,6 +68,7 @@ function Card({ p, resolve, s }: { p: Proposal; resolve: Resolve; s: State }) {
           />
         </label>
       )}
+      <Estimate s={s} p={p} resolve={resolve} />
       {measurement && (
         <>
           <div className="grid grid-cols-2 gap-2">
@@ -85,11 +87,19 @@ function Card({ p, resolve, s }: { p: Proposal; resolve: Resolve; s: State }) {
               Unit
               <select required name="unit" defaultValue={p.unit || ""}>
                 <option value="">Choose</option>
-                {["g", "kg", "ml", "litre", "l", "tsp", "tbsp", "piece"].map(
-                  (u) => (
-                    <option key={u}>{u}</option>
-                  ),
-                )}
+                {[
+                  "g",
+                  "kg",
+                  "ml",
+                  "litre",
+                  "l",
+                  "tsp",
+                  "tbsp",
+                  "cup",
+                  "piece",
+                ].map((u) => (
+                  <option key={u}>{u}</option>
+                ))}
               </select>
             </label>
           </div>
@@ -104,7 +114,7 @@ function Card({ p, resolve, s }: { p: Proposal; resolve: Resolve; s: State }) {
           Confirm {p.action}
         </button>
         <button type="button" onClick={() => resolve(p.id, { dismiss: true })}>
-          Dismiss
+          {s.estimation?.estimates[p.id] ? "Reject addition" : "Dismiss"}
         </button>
       </div>
     </form>

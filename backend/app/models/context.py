@@ -28,7 +28,9 @@ class Proposal(Schema):
     replacement: str | None = Field(None, min_length=1, max_length=100)
     phrase: str = Field(min_length=1, max_length=2000)
     quantity: Decimal | None = Field(None, gt=0, max_digits=14, decimal_places=6)
-    unit: Literal["kg", "g", "l", "litre", "ml", "tsp", "tbsp", "piece"] | None = None
+    unit: (
+        Literal["kg", "g", "l", "litre", "ml", "tsp", "tbsp", "cup", "piece"] | None
+    ) = None
     status: Literal["confirmed", "planned", "unresolved", "suggested", "ignored"]
     target: UUID | None = None
     segment_ids: list[UUID] = Field(min_length=1, max_length=5)
@@ -64,7 +66,11 @@ class Request(Schema):
 
 class Decision(Schema):
     dismiss: bool = False
+    keep_unknown: bool = False
+    revision: int | None = None
     ingredient: str | None = Field(None, min_length=1, max_length=100)
     quantity: Decimal | None = Field(None, gt=0, max_digits=14, decimal_places=6)
-    unit: Literal["kg", "g", "l", "litre", "ml", "tsp", "tbsp", "piece"] | None = None
+    unit: (
+        Literal["kg", "g", "l", "litre", "ml", "tsp", "tbsp", "cup", "piece"] | None
+    ) = None
     estimated: bool = False

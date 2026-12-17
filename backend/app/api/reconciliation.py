@@ -34,7 +34,26 @@ def present(db, row):
 
 def commit(db, sid, pid, proposal, source, events, decision):
     p = proposal
-    if decision.dismiss:
+    if decision.revision is not None:
+        latest = db.execute(
+            "SELECT revision,data FROM estimate_history WHERE proposal=? AND session=? ORDER BY revision DESC LIMIT 1",
+            (str(pid), str(sid)),
+        ).fetchone()
+        if not latest or latest[0] != decision.revision:
+            raise HTTPException(409, "Estimate changed. Review the latest version.")
+        estimate = json.loads(latest[1])
+        if (
+            not estimate.get("quantity")
+            or not decision.estimated
+            or str(decision.quantity) != estimate["quantity"]
+            or decision.unit != estimate["unit"]
+        ):
+            raise HTTPException(422, "Invalid estimate acceptance")
+    if decision.keep_unknown:
+        if p.action != "add" or p.quantity:
+            raise HTTPException(422, "Only unresolved additions can be kept unknown")
+        outcome = "unknown"
+    elif decision.dismiss:
         outcome = "dismissed"
     else:
         if p.action in ("negative", "ignore", "fragment", "completion"):

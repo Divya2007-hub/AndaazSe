@@ -4,12 +4,14 @@ from uuid import uuid4
 
 from ..services import memory
 from ..services.engine import reconstruct
+from . import ledger
 
 
 class Store:
     def __init__(self, path):
         self.path = path
         with closing(sqlite3.connect(path)) as db:
+            ledger.initialize(db)
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY);
                 CREATE TABLE IF NOT EXISTS events(
@@ -23,7 +25,7 @@ class Store:
             db.execute("INSERT INTO sessions VALUES (?)", (str(sid),))
         return reconstruct(sid, [])
 
-    def state(self, sid, event=None):
+    def state(self, sid, event=None, persist=True):
         key = (str(sid),)
         with closing(sqlite3.connect(self.path)) as db, db:
             if event:
@@ -31,6 +33,11 @@ class Store:
             if not db.execute("SELECT id FROM sessions WHERE id=?", key).fetchone():
                 raise LookupError("Session not found")
             events = memory.history(db, sid)
-            state = memory.write(db, sid, events, event) if event else reconstruct(sid, events)
+            state = (
+                memory.write(db, sid, events, event)
+                if event
+                else reconstruct(sid, events)
+            )
             state["context"] = memory.context(db, sid, state)
+            state["estimation"] = ledger.snapshot(db, sid, state, persist)
             return state

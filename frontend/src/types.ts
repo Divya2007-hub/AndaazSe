@@ -29,6 +29,7 @@ export type Proposal = {
   segment_ids: string[];
 };
 export type State = {
+  estimation: import("./components/Quantities").Projection;
   lots: (Item & { id: string })[];
   context: {
     dish: string | null;
@@ -49,6 +50,7 @@ export type State = {
   cues: string[];
 };
 export type Recipe = State & {
+  explanations?: boolean;
   title: string;
   category: string;
   family: string;

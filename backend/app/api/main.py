@@ -2,16 +2,17 @@ import asyncio
 import os
 import sqlite3
 from collections import defaultdict
+from decimal import Decimal
 from uuid import UUID
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
-from decimal import Decimal
 
-from .cookbook import cookbook
-from .capture import capture
 from ..database.store import Store
 from ..models.events import Change, Event, Input
+from .capture import capture
+from .cookbook import cookbook
+from .estimates import estimates
 
 
 def create_app(path):
@@ -19,9 +20,11 @@ def create_app(path):
     store = Store(path)
     sockets = defaultdict(set)
 
-    def read(sid, event=None):
+    def read(sid, event=None, persist=True):
         try:
-            return jsonable_encoder(store.state(sid, event), custom_encoder={Decimal: str})
+            return jsonable_encoder(
+                store.state(sid, event, persist), custom_encoder={Decimal: str}
+            )
         except LookupError as exc:
             raise HTTPException(404, str(exc))
         except sqlite3.IntegrityError:
@@ -64,11 +67,15 @@ def create_app(path):
 
     @app.patch("/sessions/{sid}/events/{target}")
     async def correct(sid: UUID, target: UUID, change: Change):
-        return await append(sid, Event(action="correct", target=target, **change.model_dump()))
+        return await append(
+            sid, Event(action="correct", target=target, **change.model_dump())
+        )
 
     @app.post("/sessions/{sid}/events/{target}/undo")
     async def undo(sid: UUID, target: UUID, body: Input):
-        return await append(sid, Event(action="undo", target=target, **body.model_dump()))
+        return await append(
+            sid, Event(action="undo", target=target, **body.model_dump())
+        )
 
     @app.post("/sessions/{sid}/complete")
     async def complete(sid: UUID, body: Input):
@@ -93,10 +100,9 @@ def create_app(path):
             sockets[sid].discard(ws)
 
     app.include_router(capture(path, read, broadcast))
+    app.include_router(estimates(path, read, broadcast))
     app.include_router(cookbook(path, read))
     return app
 
 
 app = create_app(os.getenv("ANDAAZ_DB", "andaaz.sqlite"))
-
-

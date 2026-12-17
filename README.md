@@ -1,6 +1,22 @@
 # Andaaz Se - Preserving Generations of Taste
 
-Phase 4 includes continuous contextual extraction, local media capture, a browser transcription adapter, the studio, review, family cookbook and printable viewer. No AWS account or keys are needed.
+Phase 5 adds adaptive quantity estimates, a local reference catalog and optional cooking profiles to the live studio and family cookbook. No AWS account or keys are needed.
+
+## Phase 5 demonstration
+
+Open [the studio](http://127.0.0.1:5173/studio), start a session and submit each line through Typed transcript fallback.
+
+1. **Ek kilo gajar daal di.** Check the recorded 1,000 g of carrots.
+2. **Thodi si cheeni daal di.** Open Why this estimate? Inspect the demo assumptions and leave the suggestion pending.
+3. **Do gajar aur daal di.** The ledger now shows an extra provisional 100–144 g. Inspect the sugar revision. No recorded sugar has changed.
+4. **Thodi aur cheeni daal di.** Two unresolved additions now share a combined range. No individual sugar amount is assigned. Alternatively, accept the first estimate before this line to test the remaining-gap calculation.
+5. **Thoda sa ghee aur daal diya.** Review ghee independently.
+6. **Stir until golden.** Then submit **Ready to serve** and confirm completion.
+7. In review, enter known measurements, accept estimates, or use Keep unknown. Include explanations if desired, verify the method and save. Open the cookbook to see the saved snapshot.
+
+To try calibration, apply a local profile in Cooking profile & calibration. Enter your own measured value for a pinch of cardamom, explicitly confirm it, and submit **Ek chutki elaichi**. Editing the saved size revises pending suggestions only.
+
+The [dataset and estimation guide](docs/estimation.md) covers sources, import, limitations and arithmetic. The 36 records include six published measurement sets and 30 synthetic fixtures. The small-addition percentage is a demonstration heuristic. These figures are not recommended measurements.
 
 ## Windows PowerShell
 

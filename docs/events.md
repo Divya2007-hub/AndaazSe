@@ -10,7 +10,7 @@ POST /sessions/{sid}/events accepts JSON such as
 
 Reuse the UUID on retries. Duplicate IDs return 409. Omitted IDs are generated, so identical text with new IDs represents separate additions. SQLite insertion order governs replay. Invalid writes roll back.
 
-- add records a distinct contribution. Names are trimmed and case folded. Use consistent singular or plural spelling. kg becomes g and l or litre becomes ml. tsp, tbsp and piece stay distinct. Mixed incompatible units are rejected. Quantities are decimal strings on output.
+- add records a distinct contribution. Names are trimmed and case folded. Use consistent singular or plural spelling. kg becomes g. Volumes normalize to ml with 5 ml per tsp, 15 ml per tbsp and 240 ml per cup. Counts stay in pieces. Mixed incompatible units are rejected. Quantities are decimal strings on output.
 - plan holds an addition until confirm references its UUID in target. The confirmation ID identifies the resulting contribution. Confirmation records that the addition happened. Its amount may still be estimated.
 - suggest stores the latest suggestion per ingredient independently. No ratio adjustments are inferred.
 - remove drops all recorded contributions for the named ingredient. replace does the same and adds the specified replacement using the supplied quantity and unit.

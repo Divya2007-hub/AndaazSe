@@ -125,6 +125,7 @@ export function Cookbook() {
     </section>
   );
 }
+import { Breakdown } from "../components/Quantities";
 export function Viewer() {
   const { id } = useParams(),
     { data: r, error } = useLoad<Recipe>("/recipes/" + id);
@@ -149,6 +150,9 @@ export function Viewer() {
         <div className="columns2">
           <div>
             <Ingredients s={r} />
+            {r.estimation && (
+              <Breakdown d={r.estimation} explain={!!r.explanations} />
+            )}
           </div>
           <div>
             <Steps s={r} />

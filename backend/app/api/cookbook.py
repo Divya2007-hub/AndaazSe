@@ -14,6 +14,7 @@ class Details(BaseModel):
     category: str = Field(min_length=1, max_length=50)
     tips: str = Field(default="", max_length=3000)
     version: int
+    explanations: bool = False
 
 
 class Favorite(BaseModel):
@@ -44,35 +45,51 @@ def cookbook(path, read):
     @router.get("")
     def listing():
         with connection() as db:
-            return [unpack(row) for row in db.execute(
-                "SELECT data,favorite FROM recipes ORDER BY rowid DESC")]
+            return [
+                unpack(row)
+                for row in db.execute(
+                    "SELECT data,favorite FROM recipes ORDER BY rowid DESC"
+                )
+            ]
 
     @router.get("/{sid}")
     def get(sid: UUID):
         with connection() as db:
-            return unpack(db.execute("SELECT data,favorite FROM recipes WHERE id=?",
-                                     (str(sid),)).fetchone())
+            return unpack(
+                db.execute(
+                    "SELECT data,favorite FROM recipes WHERE id=?", (str(sid),)
+                ).fetchone()
+            )
 
     @router.put("/{sid}")
     def save(sid: UUID, details: Details):
         with connection() as db:
             db.execute("BEGIN IMMEDIATE")
-            state = read(sid)
+            state = read(sid, persist=False)
             if not state["complete"] or len(state["history"]) != details.version:
-                raise HTTPException(409, "Complete and review the current version first")
+                raise HTTPException(
+                    409, "Complete and review the current version first"
+                )
             if state["context"]["pending"]:
                 raise HTTPException(409, "Review pending proposals before saving")
-            if not state["ingredients"]:
+            if not state["ingredients"] and not state["estimation"]["unknown"]:
                 raise HTTPException(422, "Add an ingredient before saving")
+            state["estimation"].pop("profile", None)
+            state["estimation"].pop("settings", None)
             payload = json.dumps({**details.model_dump(), **state})
-            db.execute("""INSERT INTO recipes(id,data) VALUES (?,?)
-                       ON CONFLICT(id) DO UPDATE SET data=excluded.data""", (str(sid), payload))
+            db.execute(
+                """INSERT INTO recipes(id,data) VALUES (?,?)
+                       ON CONFLICT(id) DO UPDATE SET data=excluded.data""",
+                (str(sid), payload),
+            )
         return get(sid)
 
     @router.patch("/{sid}")
     def favorite(sid: UUID, body: Favorite):
         with connection() as db:
-            db.execute("UPDATE recipes SET favorite=? WHERE id=?", (body.favorite, str(sid)))
+            db.execute(
+                "UPDATE recipes SET favorite=? WHERE id=?", (body.favorite, str(sid))
+            )
         return get(sid)
 
     @router.delete("/{sid}")

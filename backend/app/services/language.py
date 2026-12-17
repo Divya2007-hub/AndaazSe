@@ -36,6 +36,10 @@ NAMES = {
     "saffron": "kesar saffron केसर",
     "pepper": "pepper कालीमिर्च",
     "mustard seeds": "rai सरसों mustard",
+    "gram flour": "besan बेसन",
+    "peas": "peas matar",
+    "fenugreek": "methi fenugreek",
+    "cream": "cream malai",
     "semolina": "suji sooji semolina सूजी",
 }
 FOOD = {word: key for key, words in NAMES.items() for word in words.split()}
@@ -45,11 +49,11 @@ NUM = {
     if key not in NAMES
     for word in words.split()
 }
-DISH = r"gajar ka halwa|masala chai|moong dal halwa|aloo paratha|khichdi|poha|kheer|halwa|गाजर का हलवा|मसाला चाय|मूंग दाल हलवा|आलू पराठा|खिचड़ी|पोहा|खीर|हलवा"
+DISH = r"सूजी हलवा|दाल तड़का|पनीर बटर मसाला|उपमा|पुलाव|पकोड़ा|मेथी पराठा|सब्जी का सूप|suji halwa|sooji halwa|dal tadka|paneer butter masala|upma|pulao|pakora|methi paratha|vegetable soup|carrot halwa|rice kheer|gajar ka halwa|masala chai|moong dal halwa|aloo paratha|khichdi|poha|kheer|halwa|गाजर का हलवा|मसाला चाय|मूंग दाल हलवा|आलू पराठा|खिचड़ी|पोहा|खीर|हलवा"
 MEASURE = re.compile(
     r"(?<!\S)(\d{1,8}(?:\.\d{1,6})?)( 100)?\s*(kg|g|ml|litre|tsp|tbsp)(?!\S)"
 )
-UNCLEAR = r"thod[ai]|mutthi|chutki|katora|chamach|swad|swaad|andaaz|andaz|handful|pinch|some|little|spoon|थोड़|चुटकी|कटोर|मुट्ठी|चम्मच|स्वाद|अंदाज"
+UNCLEAR = r"bowl|cup|katori|thod[ai]|mutthi|chutki|katora|chamach|swad|swaad|andaaz|andaz|handful|pinch|some|little|spoon|थोड़|चुटकी|कटोर|मुट्ठी|चम्मच|स्वाद|अंदाज"
 CHANGE = r"^(?:no\b|nahi|nahin|actually|correct|instead|नहीं|सुधार)"
 STEP = r"\b(?:chop|grate|roast|mix|stir|boil|simmer|cook|fry|bhuno|bhun|ubaal|ubalo|kaat|milao|hilao|kas|pakao|knead|saute|grating|chopped|grated|roasted|stirred|mixed|boiled|simmered|chopping|stirring|mixing|boiling|simmering|roasting)\b|भून|उबाल|मिला|काट|कद्दूकस|चलाओ|पकाओ|jab tak|jab ghee|until |होने तक|जब "
 OBS = r"sookh gaya|sukh gaya|सूख गया|alag ho gaya|अलग हो गया|has thickened|is golden|taiyar hai|तैयार है|is ready"
@@ -88,7 +92,8 @@ class Local:
         dish = re.search(r"(?<!\S)(" + DISH + r")(?!\S)", full)
         dish = dish[0] if dish and not amount(full)[0] else None
         if (
-            re.search(CHANGE, full)
+            re.search(r"thod[ai] aur |थोड़[ीा] और ", full)
+            or re.search(CHANGE, full)
             or re.search(NEGATIVE, full)
             and not re.search(ACTUAL, full)
         ):
@@ -338,6 +343,12 @@ class Local:
                 True,
                 ingredient=text[4:104],
             )
+        if (
+            name
+            and re.search(r"^(?:\d+|three|four|five|teen|chaar|paanch) ", text)
+            and not q
+        ):
+            ambiguous = True
         if not name and not (q or ambiguous or reference or plan or actual):
             return make("ignore", "No supported cooking action")
         if not name and not q and not ambiguous and not actual:

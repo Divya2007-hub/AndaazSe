@@ -615,3 +615,41 @@ small {
 .proposal label {
   margin: 8px 0;
 }
+.measurements,
+.estimate-note {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.measurements p,
+.estimate-note p {
+  font-size: 14px;
+  margin: 8px 0;
+}
+.measurements summary,
+.estimate-note summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--rust);
+  padding: 8px 0;
+}
+.measurements a,
+.estimate-note a {
+  text-decoration: underline;
+}
+.measurements li,
+.estimate-note li {
+  font-size: 13px;
+}
+.portion {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.estimate-note {
+  padding: 12px;
+  background: #faf5e9;
+  border-left: 3px solid #dca42e;
+  margin: 12px 0;
+}
+.estimate-note .actions {
+  margin-bottom: 10px;
+}

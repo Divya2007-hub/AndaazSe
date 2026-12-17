@@ -1,3 +1,4 @@
+import { Calibration } from "../components/Quantities";
 import { Intelligence } from "../components/Intelligence";
 import { useEffect, useState, useRef } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
@@ -87,6 +88,7 @@ function Session({ id, review }: { id: string; review: boolean }) {
       const current = await api<State>("/sessions/" + id);
       if (
         !current.ingredients.length &&
+        !current.estimation?.unknown.length &&
         !current.context.pending.length &&
         !current.complete
       )
@@ -188,6 +190,10 @@ function Session({ id, review }: { id: string; review: boolean }) {
                 }}
               >
                 <h3>Family notes</h3>
+                <label>
+                  <input type="checkbox" name="explanations" /> Include estimate
+                  explanations
+                </label>
                 {Object.entries({
                   title: "Recipe title",
                   family: "Family member",
@@ -237,7 +243,7 @@ function Session({ id, review }: { id: string; review: boolean }) {
                 <button
                   className="btn"
                   disabled={
-                    !s.ingredients.length ||
+                    (!s.ingredients.length && !s.estimation?.unknown.length) ||
                     !!editing ||
                     !!s.context?.pending.length
                   }
@@ -272,6 +278,14 @@ function Session({ id, review }: { id: string; review: boolean }) {
             )}
           </div>
           <div className="stack">
+            <Calibration
+              s={s}
+              change={(path, data, method) =>
+                run(async () => {
+                  await send(path, data, method);
+                })
+              }
+            />
             <Intelligence
               s={s}
               resolve={(pid, data) =>
