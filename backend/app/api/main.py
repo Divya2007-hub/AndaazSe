@@ -9,6 +9,7 @@ from fastapi.encoders import jsonable_encoder
 from decimal import Decimal
 
 from .cookbook import cookbook
+from .capture import capture
 from ..database.store import Store
 from ..models.events import Change, Event, Input
 
@@ -88,9 +89,11 @@ def create_app(path):
         finally:
             sockets[sid].discard(ws)
 
+    app.include_router(capture(path, read, append))
     app.include_router(cookbook(path, read))
     return app
 
 
 app = create_app(os.getenv("ANDAAZ_DB", "andaaz.sqlite"))
+
 

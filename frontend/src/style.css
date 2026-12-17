@@ -555,3 +555,43 @@ small {
     break-inside: avoid;
   }
 }
+.capture,
+.capture fieldset {
+  min-width: 0;
+}
+.capture .camera {
+  padding: 16px;
+}
+.capture .device {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  margin-top: 14px;
+}
+.capture small {
+  letter-spacing: 0.03em;
+  text-transform: none;
+}
+.capture p {
+  font-size: 14px;
+  margin: 14px 0;
+}
+.capture .segments {
+  max-height: 360px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.capture .segments > div {
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+}
+.capture .segments button {
+  padding-block: 6px;
+}
+.capture a {
+  text-decoration: underline;
+}
+.capture video {
+  max-height: 330px;
+  object-fit: contain;
+}

@@ -1,6 +1,6 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
-import { VideoOff, MicOff, Undo2, Clock3 } from "lucide-react";
+import { Undo2, Clock3 } from "lucide-react";
 import { api, event } from "../services/api";
 import { useSession } from "../hooks/useSession";
 import { History, Ingredients, Steps } from "../components/Recipe";
@@ -27,22 +27,7 @@ function Timer({ id }: { id: string }) {
     </span>
   );
 }
-function Camera() {
-  return (
-    <div className="camera">
-      <VideoOff />
-      <h3>Camera preview unavailable</h3>
-      <p>AI processing and transcription are off.</p>
-      <div className="actions">
-        <button disabled>Record video</button>
-        <button disabled>
-          <MicOff size={16} />
-          Microphone off
-        </button>
-      </div>
-    </div>
-  );
-}
+import Capture from "../components/Capture";
 export function Begin() {
   const go = useNavigate(),
     [error, set] = useState(""),
@@ -51,7 +36,10 @@ export function Begin() {
   return (
     <section className="wrap center">
       <h1>Live Cooking Studio</h1>
-      <p>Use manual entry to capture your recipe. Camera and audio are off.</p>
+      <p>
+        Choose camera, microphone or typed entry in the studio. Devices start
+        off.
+      </p>
       {last && (
         <Link className="btn outline" to={"/studio/" + last}>
           Resume last session
@@ -83,14 +71,26 @@ export default function Studio({ review = false }: { review?: boolean }) {
   return <Session key={id} id={id!} review={review} />;
 }
 function Session({ id, review }: { id: string; review: boolean }) {
-  const { state: s, error, busy, live, send, run } = useSession(id),
+  const { state: s, error, busy, live, send, run, accept } = useSession(id),
     go = useNavigate();
   const [editing, edit] = useState<Entry>(),
     [draft, setDraft] = useState(() =>
       JSON.parse(sessionStorage.getItem("draft:" + id) || "{}"),
     );
+  const drain = useRef<() => Promise<void>>(async () => {});
   if (!s)
     return <section className="wrap">{error || "Loading session…"}</section>;
+  function finish() {
+    void run(async () => {
+      await drain.current();
+      const current = await api<State>("/sessions/" + id);
+      if (!current.ingredients.length && !current.complete)
+        throw Error("Confirm an ingredient before finishing.");
+      if (!current.complete) await send("/complete", event("Cooking complete"));
+      await api("/sessions/" + id + "/final");
+      go("/review/" + id);
+    });
+  }
   const record = (data: object) => send("/events", data);
   const undo = () =>
     send("/events/" + s.latest + "/undo", event("Undo last event"));
@@ -148,18 +148,7 @@ function Session({ id, review }: { id: string; review: boolean }) {
               Back to studio
             </Link>
           ) : (
-            <button
-              className="btn"
-              disabled={!s.ingredients.length && !s.complete}
-              onClick={() =>
-                run(async () => {
-                  if (!s.complete)
-                    await send("/complete", event("Cooking complete"));
-                  await api("/sessions/" + id + "/final");
-                  go("/review/" + id);
-                })
-              }
-            >
+            <button className="btn" onClick={finish}>
               {s.complete ? "Review recipe" : "Finish Cooking"}
             </button>
           )}
@@ -242,7 +231,13 @@ function Session({ id, review }: { id: string; review: boolean }) {
               </form>
             ) : (
               <>
-                <Camera />
+                <Capture
+                  id={id}
+                  complete={s.complete}
+                  accept={accept}
+                  finish={finish}
+                  drain={drain}
+                />
                 {s.complete ? (
                   <p>Session complete. Undo completion to continue cooking.</p>
                 ) : (

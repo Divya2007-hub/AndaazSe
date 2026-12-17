@@ -57,5 +57,5 @@ export function useSession(id: string) {
     accept(s);
     return s;
   }
-  return { state, live, busy, error, run, send };
+  return { state, live, busy, error, run, send, accept };
 }

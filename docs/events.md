@@ -20,7 +20,7 @@ Reuse the UUID on retries. Duplicate IDs return 409. Omitted IDs are generated, 
 - POST /sessions/{sid}/complete with transcript marks completion. GET /sessions/{sid}/final then returns the structured state including history. Undo completion to resume.
 
 
-The studio accepts manual events, including planned additions, suggestions, instructions and visual cues. Use one local worker for socket subscriptions. There is no authentication, audio/video capture, language inference or cloud connection.
+The studio accepts manual events, including planned additions, suggestions, instructions and visual cues. Use one local worker for socket subscriptions. See README.md for browser capture and speech limitations. The local API has no authentication.
 
 PUT /recipes/{sid} saves a completed version with title, category, family and tips. GET /recipes and GET /recipes/{sid} retrieve snapshots. PATCH /recipes/{sid} changes favorite status. DELETE /recipes/{sid} removes only the saved snapshot.
 
