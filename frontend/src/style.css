@@ -595,3 +595,23 @@ small {
   max-height: 330px;
   object-fit: contain;
 }
+
+.intelligence h3 {
+  text-transform: capitalize;
+}
+.intelligence p {
+  font-size: 15px;
+  margin-bottom: 10px;
+}
+.proposal {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 18px;
+}
+.proposal blockquote {
+  font: italic 21px/1.4 var(--serif);
+  margin: 6px 0;
+}
+.proposal label {
+  margin: 8px 0;
+}

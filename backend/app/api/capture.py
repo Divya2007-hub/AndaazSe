@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from contextlib import contextmanager
 from io import BytesIO
@@ -8,8 +9,8 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from PIL import Image
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
-from ..services.parser import parse
-from ..models.events import Event
+from ..services.memory import initialize
+from .reconciliation import install, present
 
 
 class Text(BaseModel):
@@ -29,7 +30,7 @@ class Recording(BaseModel):
     status: Literal["active", "paused", "finished"]
 
 
-def capture(path, read, append):
+def capture(path, read, broadcast):
     router = APIRouter(prefix="/sessions/{sid}")
 
     @contextmanager
@@ -38,13 +39,19 @@ def capture(path, read, append):
         db.row_factory = sqlite3.Row
         try:
             with db:
-                if sid and not db.execute("SELECT 1 FROM sessions WHERE id=?", (str(sid),)).fetchone():
+                if (
+                    sid
+                    and not db.execute(
+                        "SELECT 1 FROM sessions WHERE id=?", (str(sid),)
+                    ).fetchone()
+                ):
                     raise HTTPException(404, "Unknown session")
                 yield db
         finally:
             db.close()
 
     with db_for(None) as db:
+        initialize(db)
         db.executescript("""
         CREATE TABLE IF NOT EXISTS recordings(
           session TEXT, id TEXT PRIMARY KEY, status TEXT, started TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -59,88 +66,53 @@ def capture(path, read, append):
         """)
 
     def check_recording(db, sid, rid, active=False):
-        row = db.execute("SELECT status FROM recordings WHERE session=? AND id=?",
-                         (str(sid), str(rid))).fetchone()
+        row = db.execute(
+            "SELECT status FROM recordings WHERE session=? AND id=?",
+            (str(sid), str(rid)),
+        ).fetchone()
         if not row or (active and row[0] != "active"):
             raise HTTPException(409, "Recording unavailable")
 
     @router.put("/recordings/{rid}")
     def recording(sid: UUID, rid: UUID, body: Recording):
         with db_for(sid) as db:
-            if not db.execute("UPDATE recordings SET status=?, updated=CURRENT_TIMESTAMP "
-                              "WHERE id=? AND session=? AND status!='finished'",
-                              (body.status, str(rid), str(sid))).rowcount:
+            if not db.execute(
+                "UPDATE recordings SET status=?, updated=CURRENT_TIMESTAMP "
+                "WHERE id=? AND session=? AND status!='finished'",
+                (body.status, str(rid), str(sid)),
+            ).rowcount:
                 if body.status != "active":
                     raise HTTPException(409, "No open recording")
                 try:
-                    db.execute("INSERT INTO recordings(session,id,status) VALUES(?,?,?)",
-                               (str(sid), str(rid), body.status))
+                    db.execute(
+                        "INSERT INTO recordings(session,id,status) VALUES(?,?,?)",
+                        (str(sid), str(rid), body.status),
+                    )
                 except sqlite3.IntegrityError:
                     raise HTTPException(409, "Recording closed")
         return body
 
-    def segment(db, sid, key):
-        row = db.execute("SELECT * FROM segments WHERE session=? AND id=?", (str(sid), str(key))).fetchone()
-        if not row:
-            raise HTTPException(404, "Segment not found")
-        return dict(row, proposal=parse(row["text"]))
+    install(router, db_for, read, broadcast, check_recording, Segment, Text)
 
     @router.get("/capture")
     def timeline(sid: UUID):
         with db_for(sid) as db:
+
             def rows(sql):
-                return [dict(r) for r in db.execute(sql+" WHERE session=? ORDER BY rowid", (str(sid),))]
+                return [
+                    dict(r)
+                    for r in db.execute(
+                        sql + " WHERE session=? ORDER BY rowid", (str(sid),)
+                    )
+                ]
+
             segments = rows("SELECT * FROM segments")
-            for row in segments:
-                row["proposal"] = parse(row["text"])
-            return dict(segments=segments, frames=rows("SELECT id,timestamp,recording FROM frames"),
-                        recordings=rows("SELECT * FROM recordings"))
-
-    async def apply(sid, row, confirm=False):
-        p = row["proposal"].copy()
-        kind = p.pop("kind")
-        if row["processed"] or (kind not in ("add", "plan") and not confirm):
-            return row
-        if kind not in ("add", "plan", "proposal", "observation"):
-            raise HTTPException(422, "Use manual entry to resolve this segment")
-        action = {"proposal": "add", "observation": "cue"}.get(kind, kind)
-        event = Event(id=row["id"], action=action, transcript=row["text"],
-                      source="speech" if row["source"] == "speech" else "manual", **p)
-        try:
-            await append(sid, event)
-        except HTTPException as exc:
-            if exc.status_code == 422:
-                return row
-            if exc.status_code != 409 or not any(e["id"] == row["id"] for e in read(sid)["history"]):
-                raise
-        with db_for(sid) as db:
-            db.execute("UPDATE segments SET processed=1 WHERE session=? AND id=?", (str(sid), row["id"]))
-        return dict(row, processed=1)
-
-    @router.post("/segments")
-    async def save(sid: UUID, body: Segment):
-        with db_for(sid) as db:
-            if body.recording:
-                check_recording(db, sid, body.recording)
-            db.execute("INSERT OR IGNORE INTO segments(session,id,recording,timestamp,source,original,text)"
-                       " VALUES(?,?,?,?,?,?,?)", (str(sid), str(body.id),
-                       str(body.recording) if body.recording else None, body.timestamp.isoformat(),
-                       body.source, body.text, body.text))
-            row = segment(db, sid, body.id)
-        return await apply(sid, row)
-
-    @router.patch("/segments/{key}")
-    def correct(sid: UUID, key: UUID, body: Text):
-        with db_for(sid) as db:
-            db.execute("UPDATE segments SET text=? WHERE session=? AND id=?",
-                       (body.text, str(sid), str(key)))
-            return segment(db, sid, key)
-
-    @router.post("/segments/{key}/confirm")
-    async def confirm(sid: UUID, key: UUID):
-        with db_for(sid) as db:
-            row = segment(db, sid, key)
-        return await apply(sid, row, True)
+            segments = [present(db, r) for r in segments]
+            return dict(
+                segments=segments,
+                frames=rows("SELECT id,timestamp,recording FROM frames"),
+                recordings=rows("SELECT * FROM recordings"),
+            )
 
     @router.post("/frames/{rid}")
     async def upload(sid: UUID, rid: UUID, timestamp: AwareDatetime, request: Request):
@@ -148,7 +120,7 @@ def capture(path, read, append):
             raise HTTPException(415, "JPEG required")
         buf = bytearray()
         async for chunk in request.stream():
-            if len(buf)+len(chunk) > 200000:
+            if len(buf) + len(chunk) > 200000:
                 raise HTTPException(413, "Frame too large")
             buf.extend(chunk)
         out = BytesIO()
@@ -163,25 +135,53 @@ def capture(path, read, append):
         with db_for(sid) as db:
             db.execute("BEGIN IMMEDIATE")
             check_recording(db, sid, rid, True)
-            count = db.execute("SELECT count(*),sum(session=?) FROM frames", (str(sid),)).fetchone()
+            count = db.execute(
+                "SELECT count(*),sum(session=?) FROM frames", (str(sid),)
+            ).fetchone()
             if count[0] >= 1000 or (count[1] or 0) >= 100 or out.tell() > 200000:
                 raise HTTPException(413, "Frame storage limit reached")
-            db.execute("INSERT INTO frames VALUES(?,?,?,?,?)",
-                       (str(sid), key, str(rid), timestamp.isoformat(), out.getvalue()))
+            db.execute(
+                "INSERT INTO frames VALUES(?,?,?,?,?)",
+                (str(sid), key, str(rid), timestamp.isoformat(), out.getvalue()),
+            )
+            # Canvas encoding can finish after extraction. Attach the late evidence by capture time.
+            nearby = db.execute(
+                """SELECT r.id,r.data FROM reasoning r
+                JOIN segments s ON s.id=r.segment WHERE r.session=?
+                AND abs(julianday(s.timestamp)-julianday(?))*86400 <= 15""",
+                (str(sid), timestamp.isoformat()),
+            ).fetchall()
+            for pid, payload in nearby:
+                item = json.loads(payload)
+                item["evidence"] = (item["evidence"] + [key])[-6:]
+                db.execute(
+                    "UPDATE reasoning SET data=? WHERE id=?", (json.dumps(item), pid)
+                )
+        if nearby:
+            await broadcast(sid, read(sid))
         return dict(id=key, timestamp=timestamp.isoformat())
 
     @router.get("/frames/{key}")
     def image(sid: UUID, key: UUID):
         with db_for(sid) as db:
-            row = db.execute("SELECT jpeg FROM frames WHERE session=? AND id=?",
-                             (str(sid), str(key))).fetchone()
+            row = db.execute(
+                "SELECT jpeg FROM frames WHERE session=? AND id=?", (str(sid), str(key))
+            ).fetchone()
             if not row:
                 raise HTTPException(404, "Frame missing")
-            return Response(row[0], media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+            return Response(
+                row[0], media_type="image/jpeg", headers={"Cache-Control": "no-store"}
+            )
 
     @router.delete("/frames/{key}")
-    def delete(sid: UUID, key: UUID):
+    async def delete(sid: UUID, key: UUID):
         with db_for(sid) as db:
-            return {"deleted": db.execute("DELETE FROM frames WHERE session=? AND id=?",
-                                          (str(sid), str(key))).rowcount}
+            result = {
+                "deleted": db.execute(
+                    "DELETE FROM frames WHERE session=? AND id=?", (str(sid), str(key))
+                ).rowcount
+            }
+        await broadcast(sid, read(sid))
+        return result
+
     return router

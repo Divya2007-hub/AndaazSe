@@ -13,7 +13,30 @@ export type Entry = Item & {
   target?: string;
   replacement?: string;
 };
+export type Proposal = {
+  id: string;
+  action: string;
+  ingredient?: string;
+  replacement?: string;
+  phrase: string;
+  original: string;
+  timestamp: string;
+  quantity?: string;
+  unit?: string;
+  target?: string;
+  summary: string;
+  evidence: string[];
+  segment_ids: string[];
+};
 export type State = {
+  lots: (Item & { id: string })[];
+  context: {
+    dish: string | null;
+    provider: string;
+    pending: Proposal[];
+    version: number;
+  };
+
   session_id: string;
   complete: boolean;
   ingredients: Item[];

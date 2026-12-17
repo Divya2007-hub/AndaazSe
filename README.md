@@ -1,6 +1,6 @@
 # Andaaz Se - Preserving Generations of Taste
 
-Phase 3 includes local media capture, a browser transcription adapter, the studio, review, family cookbook and printable viewer. No AWS account or keys are needed.
+Phase 4 includes continuous contextual extraction, local media capture, a browser transcription adapter, the studio, review, family cookbook and printable viewer. No AWS account or keys are needed.
 
 ## Windows PowerShell
 
@@ -55,7 +55,7 @@ See [local asset credits](docs/assets.md). FastAPI uses port 8001 to avoid an ex
 
 Open /studio on localhost or HTTPS. Enable devices explicitly. Turn off a preview input before switching it. Choose front/rear preference or a device after permissions reveal the list. Device selection is fixed while recording. Toggling during recording disables the track (black video or silence). Pause suspends capture and transcription but leaves the preview open. Finish recording releases devices. The browser holds the latest media blob up to approximately 64 MB. Download it before another recording, refresh, navigation or Finish Cooking. No full recording is uploaded.
 
-Select hi-IN or en-IN. The browser development speech provider may send audio to a browser vendor and may use the system default mic regardless of recorder selection. Offline operation and accurate Hinglish recognition are not guaranteed. No AWS connection is used. For typed input, submit one statement at a time without enabling devices.
+Select hi-IN or en-IN. The browser development speech provider may send audio to a browser vendor and may use the system default mic regardless of recorder selection. Offline operation and accurate Hinglish recognition are not guaranteed. No AWS connection is used. For typed input, submit one or more related clauses per segment without enabling devices.
 
 - Completed actions like "Ek kilo gajar daal di" and "I added 100 grams of sugar" update totals. Try "Do sau gram cheeni", "Aadha kilo gajar" or "One litre milk" for a proposal. Supported foods include carrots, milk, ghee, sugar, cardamom and salt.
 - Plans like "I will add 10 grams sugar" stay pending. "Thodi si cheeni" and "Ek chutki elaichi" remain unresolved. Use manual events to supply quantities. Text corrections preserve the original and do not rewrite accepted quantities. Use Edit additions or Undo to change the recipe.
@@ -68,3 +68,35 @@ The session API adds GET /capture, PUT /recordings/{rid}, POST /segments, PATCH 
 ```powershell
 node --test frontend/tests/speech.test.mjs
 ```
+
+## Phase 4 contextual reconstruction
+
+Start the servers as above. Local rules are deterministic and need no model, internet or AWS account. The browser speech service has separate connectivity requirements. The provider label shows the source of the most recent extraction. The complete transcript is retained in SQLite. The provider receives the current segment and a bounded summary with up to five recent turns, twenty additions, ten plans, ten pending proposals and selected stage, correction, ingredient and evidence references. Frames are linked within 15 seconds by capture time. No images are sent for inference.
+
+Try these typed segments in order.
+
+1. Masala chai
+2. I added 1 litre milk and 100 g sugar
+3. Actually 50 g sugar
+4. Stir and simmer
+5. Ek chutki elaichi
+6. Ready to serve
+
+Confirm the correction to change just the sugar. Confirm completion to open review. Supply a quantity and unit for cardamom or dismiss it before saving. A review decision against a completed draft records reopening, the change and completion in one transaction. Undo retains the historical decision. For an already accepted event, correcting transcript text alone does not change totals.
+
+The session state includes context and individual contributions in lots. POST /sessions/{sid}/proposals/{pid} accepts a decision with optional ingredient, quantity, unit, estimated or dismiss fields. GET /sessions/{sid}/reasoning lists proposal data and decisions. The audit is separate from active recipe totals. Use one server worker. Old transcripts are preserved without automatic reprocessing.
+
+### Optional providers
+
+Set environment variables in the backend PowerShell before starting Uvicorn. The example file is documentation only.
+
+```powershell
+$env:ANDAAZ_PROVIDER = "ollama"
+$env:ANDAAZ_MODEL = "llama3.2:latest"
+```
+
+Use an already installed local model with structured output support on 127.0.0.1:11434. No model downloads run. Model results require review. Provider errors, invalid output or missing known measurements trigger deterministic fallback. Return to the default with $env:ANDAAZ_PROVIDER = "local" and restart the backend.
+
+The optional Bedrock Converse adapter requires boto3 in the virtual environment, ANDAAZ_PROVIDER=bedrock, ANDAAZ_MODEL set to an accessible compatible model ID, AWS_REGION and configured SDK access. Enabling it sends transcript text and compact context to AWS and may incur charges. No live AWS inference was verified for this phase.
+
+The grammar covers common kitchen expressions and a limited ingredient vocabulary. It can miss or misclassify unusual phrasing. Confidence values are heuristics or model reports. Spoonfuls, handfuls and other indirect measures require human review. No dish reference database or contextual weight estimation is included.

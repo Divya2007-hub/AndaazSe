@@ -52,6 +52,9 @@ def create_app(path):
     @app.post("/sessions/{sid}/events")
     async def append(sid: UUID, event: Event):
         data = read(sid, event)
+        return await broadcast(sid, data)
+
+    async def broadcast(sid, data):
         for ws in tuple(sockets[sid]):
             try:
                 await asyncio.wait_for(ws.send_json(data), 2)
@@ -89,7 +92,7 @@ def create_app(path):
         finally:
             sockets[sid].discard(ws)
 
-    app.include_router(capture(path, read, append))
+    app.include_router(capture(path, read, broadcast))
     app.include_router(cookbook(path, read))
     return app
 

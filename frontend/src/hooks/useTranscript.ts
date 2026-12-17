@@ -10,6 +10,7 @@ export type Line = {
 };
 export type Segment = Line & {
   processed: number;
+  proposals?: { id: string; action: string; outcome: string; status: string }[];
   original: string;
   proposal: {
     kind: string;
@@ -45,7 +46,7 @@ export function useTranscript(id: string, accept: (state: State) => void) {
     while (queue.current.length) {
       const line = queue.current[0];
       const row = await api<Segment>(base + "/segments", "POST", line);
-      if (row.processed) accept(await api<State>(base));
+      accept(await api<State>(base));
       upsert(row);
       queue.current.shift();
       persist();

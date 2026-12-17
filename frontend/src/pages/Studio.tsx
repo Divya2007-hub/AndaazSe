@@ -1,3 +1,4 @@
+import { Intelligence } from "../components/Intelligence";
 import { useEffect, useState, useRef } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { Undo2, Clock3 } from "lucide-react";
@@ -84,7 +85,11 @@ function Session({ id, review }: { id: string; review: boolean }) {
     void run(async () => {
       await drain.current();
       const current = await api<State>("/sessions/" + id);
-      if (!current.ingredients.length && !current.complete)
+      if (
+        !current.ingredients.length &&
+        !current.context.pending.length &&
+        !current.complete
+      )
         throw Error("Confirm an ingredient before finishing.");
       if (!current.complete) await send("/complete", event("Cooking complete"));
       await api("/sessions/" + id + "/final");
@@ -191,7 +196,9 @@ function Session({ id, review }: { id: string; review: boolean }) {
                 }).map(([key, label]) => {
                   const props = {
                     name: key,
-                    value: draft[key] || "",
+                    value:
+                      draft[key] ??
+                      (key === "title" ? s.context?.dish || "" : ""),
                     onChange: (e: { target: { value: string } }) => {
                       const next = { ...draft, [key]: e.target.value };
                       setDraft(next);
@@ -222,9 +229,18 @@ function Session({ id, review }: { id: string; review: boolean }) {
                   <input key={s.history.length} type="checkbox" required /> I’ve
                   reviewed the quantities and method
                 </label>
+                {!!s.context?.pending.length && (
+                  <p>
+                    Confirm or dismiss the remaining suggestions before saving.
+                  </p>
+                )}
                 <button
                   className="btn"
-                  disabled={!s.ingredients.length || !!editing}
+                  disabled={
+                    !s.ingredients.length ||
+                    !!editing ||
+                    !!s.context?.pending.length
+                  }
                 >
                   Save Recipe
                 </button>
@@ -256,6 +272,14 @@ function Session({ id, review }: { id: string; review: boolean }) {
             )}
           </div>
           <div className="stack">
+            <Intelligence
+              s={s}
+              resolve={(pid, data) =>
+                run(async () => {
+                  await send("/proposals/" + pid, data);
+                })
+              }
+            />
             <article className="paper">
               <Ingredients s={s} />
               {[...s.planned, ...s.suggested].map((e) => (

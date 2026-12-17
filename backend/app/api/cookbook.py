@@ -60,6 +60,8 @@ def cookbook(path, read):
             state = read(sid)
             if not state["complete"] or len(state["history"]) != details.version:
                 raise HTTPException(409, "Complete and review the current version first")
+            if state["context"]["pending"]:
+                raise HTTPException(409, "Review pending proposals before saving")
             if not state["ingredients"]:
                 raise HTTPException(422, "Add an ingredient before saving")
             payload = json.dumps({**details.model_dump(), **state})

@@ -64,7 +64,9 @@ def reconstruct(session_id, events: list[Entry]):
         row["quantity"] += item.quantity * (1000 if unit != item.unit else 1)
         row["estimated"] |= item.estimated
 
-    return dict(session_id=session_id, complete=complete, ingredients=list(totals.values()),
+    return dict(lots=[dict(id=str(k),ingredient=v.ingredient,quantity=str(v.quantity),
+                           unit=v.unit,estimated=v.estimated) for k,v in lots.items()],
+                session_id=session_id, complete=complete, ingredients=list(totals.values()),
                 planned=list(plans.values()), suggested=list(suggestions.values()),
                 instructions=instructions, cues=cues, history=events,
                 editable=list(lots), latest=active[-1].id if active else None)

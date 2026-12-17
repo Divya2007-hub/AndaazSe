@@ -474,6 +474,11 @@ export default function Capture({
       )}
       <article className="paper capture">
         <h3>Live transcript</h3>
+        <small role="status">
+          {t.waiting.length
+            ? "Processing context?"
+            : "Ready for the next instruction"}
+        </small>
         {(error || t.error) && <p role="alert">{error || t.error}</p>}
         <div
           ref={panel}
@@ -495,25 +500,40 @@ export default function Capture({
               <div>{l.text}</div>
               {l.original !== l.text && <div>Original · {l.original}</div>}
               <div>
-                {l.processed
-                  ? "Processed · see event history"
-                  : l.proposal.kind === "unresolved"
-                    ? "Unresolved estimate · enter quantity manually"
-                    : l.proposal.kind === "correction"
-                      ? "Correction · edit the addition manually"
-                      : [
-                          l.proposal.kind,
-                          l.proposal.ingredient,
-                          l.proposal.quantity,
-                          l.proposal.unit,
-                        ].join(" ")}
+                {l.proposals?.length
+                  ? l.proposals
+                      .map((p) =>
+                        p.status === "unresolved"
+                          ? "Unresolved estimate ? see review panel"
+                          : p.action === "ignore"
+                            ? "Conversation only"
+                            : p.action === "negative"
+                              ? "No addition"
+                              : p.action === "fragment"
+                                ? "Waiting for more detail"
+                                : p.action,
+                      )
+                      .join(" ? ")
+                  : l.processed
+                    ? "Processed · see event history"
+                    : l.proposal.kind === "unresolved"
+                      ? "Unresolved estimate · enter quantity manually"
+                      : l.proposal.kind === "correction"
+                        ? "Correction · edit the addition manually"
+                        : [
+                            l.proposal.kind,
+                            l.proposal.ingredient,
+                            l.proposal.quantity,
+                            l.proposal.unit,
+                          ].join(" ")}
               </div>
               {!complete && (
                 <div className="actions">
                   <button onClick={() => t.change(l, true)}>
                     Correct text
                   </button>
-                  {!l.processed &&
+                  {!l.proposals?.length &&
+                    !l.processed &&
                     ["proposal", "add", "plan", "observation"].includes(
                       l.proposal.kind,
                     ) && (
