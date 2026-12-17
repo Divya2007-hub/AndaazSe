@@ -18,27 +18,22 @@ class Provider(Protocol):
 
 
 class Bedrock:
-    def extract(self, request):
-        import boto3
-        from botocore.config import Config
+    def __init__(self, cloud=None, sid=None):
+        self.cloud, self.sid = cloud, sid
 
-        client = boto3.client(
-            "bedrock-runtime",
-            region_name=os.environ["AWS_REGION"],
-            config=Config(
-                connect_timeout=3, read_timeout=25, retries={"max_attempts": 0}
-            ),
+    def extract(self, request):
+        if self.cloud is None:
+            raise PermissionError("Session consent required")
+        prompt = (
+            RULES
+            + " Interpret Hindi, English and Hinglish. Separate corrections, plans, substitutions, cues and completion. Never record reference suggestions as spoken quantities. Schema: "
+            + json.dumps(Extraction.model_json_schema())
         )
-        response = client.converse(
-            modelId=os.environ["ANDAAZ_MODEL"],
-            system=[{"text": RULES + json.dumps(Extraction.model_json_schema())}],
-            messages=[
-                {"role": "user", "content": [{"text": request.model_dump_json()}]}
-            ],
-            inferenceConfig={"maxTokens": 1800, "temperature": 0},
+        text = self.cloud.converse(
+            self.sid, prompt, [{"text": request.model_dump_json()}]
         )
         return Extraction.model_validate_json(
-            response["output"]["message"]["content"][0]["text"]
+            text.strip().removeprefix("```json").removesuffix("```").strip()
         )
 
 
@@ -111,12 +106,12 @@ class Ollama:
             return Extraction.model_validate(answer)
 
 
-def extract(request: Request, local: Provider):
-    name = os.getenv("ANDAAZ_PROVIDER", "local").lower()
+def extract(request: Request, local: Provider, bedrock=None):
+    name = "bedrock" if bedrock else os.getenv("ANDAAZ_PROVIDER", "local").lower()
     if name == "local":
         return local.extract(request), "Local rules"
     try:
-        provider = {"bedrock": Bedrock, "ollama": Ollama}[name]()
+        provider = bedrock or {"bedrock": Bedrock, "ollama": Ollama}[name]()
         result = Extraction.model_validate(provider.extract(request))
         targets = {x["id"] for x in request.context["lots"] + request.context["plans"]}
         baseline = local.extract(request)

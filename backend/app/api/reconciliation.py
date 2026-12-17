@@ -5,12 +5,12 @@ from uuid import UUID, uuid4
 
 from fastapi import HTTPException
 
-from ..integrations.reasoning import extract
+from ..agents.cooking import orchestrate
+from ..integrations.vision import observe
 from ..models.context import Decision, Proposal, Request
 from ..models.events import Event
 from ..services import memory
 from ..services.engine import reconstruct
-from ..services.language import Local
 
 
 def present(db, row):
@@ -103,7 +103,7 @@ def commit(db, sid, pid, proposal, source, events, decision):
     )
 
 
-def install(router, db_for, read, broadcast, check_recording, Segment, Text):
+def install(router, db_for, read, broadcast, check_recording, Segment, Text, cloud):
     locks = defaultdict(asyncio.Lock)
 
     def fetch(db, sid, key):
@@ -141,7 +141,20 @@ def install(router, db_for, read, broadcast, check_recording, Segment, Text):
             evidence=evidence,
             context=memory.compact(state["context"]),
         )
-        result, provider = await asyncio.to_thread(extract, req, Local())
+        if cloud.consent(sid).vision and not edit:
+            await asyncio.sleep(0.35)
+            with db_for(sid) as db:
+                req.evidence = [
+                    UUID(x[0])
+                    for x in db.execute(
+                        "SELECT id FROM frames WHERE session=? AND abs(julianday(timestamp)-julianday(?))*86400<=15 ORDER BY rowid DESC LIMIT 6",
+                        (str(sid), body.timestamp.isoformat()),
+                    )
+                ]
+            await asyncio.to_thread(
+                observe, cloud, sid, req, state, body.timestamp.isoformat()
+            )
+        result, provider = await asyncio.to_thread(orchestrate, cloud, sid, req, state)
         with db_for(sid) as db:
             db.execute("BEGIN IMMEDIATE")
             events = memory.history(db, sid)

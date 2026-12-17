@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
+import { AmazonSpeech } from "../services/transcribe";
+import { Cloud, off } from "./Cloud";
 import { api } from "../services/api";
 import { BrowserSpeech, type Transcriber } from "../services/speech";
 import { useTranscript, type Frame } from "../hooks/useTranscript";
@@ -20,7 +22,20 @@ export default function Capture({
 }) {
   const t = useTranscript(id, accept);
   const [stream] = useState(() => new MediaStream()),
-    [speech] = useState<Transcriber>(() => new BrowserSpeech());
+    [browserSpeech] = useState(() => new BrowserSpeech());
+  const speech = useRef<Transcriber>(browserSpeech);
+  const [cloud, setCloud] = useState(off),
+    [provider, setProvider] = useState("Idle");
+  const [duration, setDuration] = useState(600);
+  useEffect(() => {
+    api<{ limits: { seconds: number } }>(t.base + "/cloud")
+      .then((s) => setDuration(s.limits.seconds))
+      .catch(() => {});
+  }, [id]);
+  useEffect(() => {
+    if (!cloud.audio && language === "multi") lang("hi-IN");
+  }, [cloud.audio]);
+
   const preview = useRef<HTMLVideoElement>(null),
     panel = useRef<HTMLDivElement>(null),
     follow = useRef(true);
@@ -118,7 +133,14 @@ export default function Capture({
   }
   function listen() {
     if (!track("audio")?.enabled) return;
-    speech.start(
+    speech.current = cloud.audio
+      ? new AmazonSpeech(
+          t.base + "/audio/" + rid.current,
+          track("audio")!,
+          setProvider,
+        )
+      : browserSpeech;
+    speech.current.start(
       language,
       partial,
       (text) => {
@@ -136,7 +158,7 @@ export default function Capture({
     else {
       hear(device.enabled);
       if (!device.enabled) {
-        await speech.stop(true);
+        await speech.current.stop(true);
         partial("");
       } else if (recorder.current?.state === "recording") listen();
     }
@@ -253,7 +275,7 @@ export default function Capture({
     if (rec.state === "recording") {
       rec.pause();
       status("paused");
-      await speech.stop();
+      await speech.current.stop();
       partial("");
       await update("paused");
     } else {
@@ -268,7 +290,7 @@ export default function Capture({
     const rec = recorder.current;
     if (rec && rec.state !== "inactive") rec.stop();
     status("idle");
-    const stopped = speech.stop();
+    const stopped = speech.current.stop();
     release();
     recorder.current = null;
     await stopped;
@@ -278,6 +300,12 @@ export default function Capture({
       rid.current = "";
     }
   }
+  useEffect(() => {
+    if (active && elapsed >= duration) {
+      fail("Recording duration limit reached.");
+      void stop().catch((e) => fail(String(e)));
+    }
+  }, [active, elapsed, duration]);
   drain.current = async () => {
     await stop();
     await t.flush();
@@ -288,7 +316,7 @@ export default function Capture({
   useEffect(() => {
     const unload = () => {
       left.current = true;
-      void speech.stop(true);
+      void speech.current.stop(true);
       const rec = recorder.current;
       if (rec && rec.state !== "inactive") rec.stop();
       release();
@@ -410,12 +438,17 @@ export default function Capture({
             >
               <option value="hi-IN">Hindi (India)</option>
               <option value="en-IN">English (India)</option>
+              {cloud.audio && (
+                <option value="multi">Hindi + English · automatic</option>
+              )}
             </select>
           </label>
           <p>
-            {speech.supported
-              ? "Browser-based development transcription. Speech may use a remote service and the default microphone. Hinglish accuracy varies."
-              : "Browser speech unavailable. Use typed transcript below."}
+            {cloud.audio
+              ? "Amazon Transcribe · " + provider
+              : browserSpeech.supported
+                ? "Browser-based development transcription. Speech may use a remote service and the default microphone. Hinglish accuracy varies."
+                : "Browser speech unavailable. Use typed transcript below."}
           </p>
           <label>
             Save camera frames every
@@ -437,8 +470,8 @@ export default function Capture({
               disabled={recording}
               onChange={(e) => agree(e.target.checked)}
             />{" "}
-            I consent to recording enabled inputs, browser speech processing and
-            local storage of transcripts and camera frames, including around
+            I consent to recording enabled inputs, the selected speech provider
+            and local storage of transcripts and camera frames, including around
             speech.
           </label>
           <div className="actions">
@@ -472,6 +505,13 @@ export default function Capture({
           </p>
         </fieldset>
       )}
+      <Cloud
+        base={t.base}
+        recording={recording || busy || complete}
+        settings={cloud}
+        update={setCloud}
+        processing={!!t.waiting.length}
+      />
       <article className="paper capture">
         <h3>Live transcript</h3>
         <small role="status">
@@ -589,7 +629,7 @@ export default function Capture({
       </article>
       <article className="paper capture">
         <h3>Visual evidence · {t.frames.length}/100</h3>
-        {!t.frames.length && <p>No saved frames. Visual analysis is off.</p>}
+        {!t.frames.length && <p>No saved frames.</p>}
         <div className="grid grid-cols-2 gap-3 max-h-96 overflow-auto">
           {t.frames.map((f) => (
             <figure key={f.id}>

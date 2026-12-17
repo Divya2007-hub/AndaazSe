@@ -37,6 +37,24 @@ def snapshot(db, sid, state, persist=True):
             key,
         )
     ]
+    observations = [
+        json.loads(x[0])
+        for x in db.execute(
+            "SELECT data FROM observations WHERE session=? ORDER BY rowid DESC LIMIT 15",
+            key,
+        )
+    ]
+    for p in state["context"]["pending"]:
+        for obs in observations:
+            if (
+                not obs["uncertain"]
+                and obs["count"]
+                and obs["ingredient"] == p["ingredient"]
+                and obs["segment"] in p["segment_ids"]
+                and all(f["id"] in p["evidence"] for f in obs["frames"])
+            ):
+                p["visual_count"] = obs["count"]
+                break
     result = project(state, SQLiteCatalog(db).all(), settings, profile, unknown)
     revisions = {}
     for rev, pid, data, stamp in db.execute(

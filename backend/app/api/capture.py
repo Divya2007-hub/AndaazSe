@@ -1,3 +1,4 @@
+import asyncio
 import json
 import sqlite3
 from contextlib import contextmanager
@@ -9,6 +10,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from PIL import Image
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from ..integrations.cloud import reason
 from ..services.memory import initialize
 from .reconciliation import install, present
 
@@ -30,7 +32,7 @@ class Recording(BaseModel):
     status: Literal["active", "paused", "finished"]
 
 
-def capture(path, read, broadcast):
+def capture(path, read, broadcast, cloud):
     router = APIRouter(prefix="/sessions/{sid}")
 
     @contextmanager
@@ -92,7 +94,7 @@ def capture(path, read, broadcast):
                     raise HTTPException(409, "Recording closed")
         return body
 
-    install(router, db_for, read, broadcast, check_recording, Segment, Text)
+    install(router, db_for, read, broadcast, check_recording, Segment, Text, cloud)
 
     @router.get("/capture")
     def timeline(sid: UUID):
@@ -157,6 +159,16 @@ def capture(path, read, broadcast):
                 db.execute(
                     "UPDATE reasoning SET data=? WHERE id=?", (json.dumps(item), pid)
                 )
+        if cloud.consent(sid).storage:
+            cloud.uploading.add(key)
+            try:
+                await asyncio.to_thread(
+                    cloud.upload, sid, key, timestamp.isoformat(), out.getvalue()
+                )
+            except Exception as exc:
+                cloud.flag(sid, "S3", reason(exc))
+            finally:
+                cloud.uploading.discard(key)
         if nearby:
             await broadcast(sid, read(sid))
         return dict(id=key, timestamp=timestamp.isoformat())
@@ -175,6 +187,15 @@ def capture(path, read, broadcast):
 
     @router.delete("/frames/{key}")
     async def delete(sid: UUID, key: UUID):
+        if str(key) in cloud.uploading:
+            raise HTTPException(409, "Upload in progress. Retry deletion shortly.")
+        try:
+            await asyncio.to_thread(cloud.delete, sid, key)
+        except Exception as exc:
+            cloud.flag(sid, "S3", reason(exc))
+            raise HTTPException(
+                503, "Cloud deletion failed. Local frame retained for retry."
+            ) from None
         with db_for(sid) as db:
             result = {
                 "deleted": db.execute(

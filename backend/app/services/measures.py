@@ -86,4 +86,8 @@ def physical(item, profile):
         value = normalize(name, count, measure, profile)
         if value and value[2] != "piece":
             return value
+    if item.get("visual_count"):
+        value = normalize(name, item["visual_count"], "piece", profile)
+        if value and value[2] != "piece":
+            return *value[:3], "Visual count · " + value[3]
     return None

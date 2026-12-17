@@ -1,0 +1,60 @@
+// Backend-only worker. stdin = raw mono PCM16LE, stdout = sanitized transcript events.
+import {
+  TranscribeStreamingClient,
+  StartStreamTranscriptionCommand,
+} from "@aws-sdk/client-transcribe-streaming";
+import { STSClient, GetCallerIdentityCommand } from "@aws-sdk/client-sts";
+
+const config = {
+  region: process.env.AWS_REGION || "us-east-1",
+  maxAttempts: 1,
+};
+const lang = process.argv[2];
+const client = new TranscribeStreamingClient(config);
+const sts = new STSClient(config);
+const send = (event) => process.stdout.write(JSON.stringify(event) + "\n");
+async function* audio() {
+  for await (const chunk of process.stdin) {
+    for (let i = 0; i < chunk.length; i += 3200)
+      yield { AudioEvent: { AudioChunk: chunk.subarray(i, i + 3200) } };
+  }
+}
+try {
+  const { Arn } = await sts.send(new GetCallerIdentityCommand({}));
+  if (
+    Arn !== "arn:aws:iam::236779050703:user/andaazse-developer" &&
+    (process.env.AWS_PROFILE || !Arn?.includes(":assumed-role/"))
+  )
+    throw Error("Identity");
+  const response = await client.send(
+    new StartStreamTranscriptionCommand({
+      MediaEncoding: "pcm",
+      MediaSampleRateHertz: 16000,
+      AudioStream: audio(),
+      ...(lang === "multi"
+        ? { IdentifyMultipleLanguages: true, LanguageOptions: "en-IN,hi-IN" }
+        : { LanguageCode: lang }),
+    }),
+  );
+  send({ type: "connected" });
+  for await (const event of response.TranscriptResultStream) {
+    if (!event.TranscriptEvent) throw Error("Stream event");
+    for (const r of event.TranscriptEvent.Transcript?.Results || []) {
+      const text = r.Alternatives?.[0]?.Transcript?.trim();
+      if (text)
+        send({ type: r.IsPartial ? "partial" : "final", id: r.ResultId, text });
+    }
+  }
+  send({ type: "ended" });
+} catch (error) {
+  const name = String(error?.name);
+  send({
+    type: "error",
+    code: /^[a-zA-Z]{2,65}$/.test(name) ? name : "Unavailable",
+  });
+  process.exitCode = 1;
+} finally {
+  client.destroy();
+  sts.destroy();
+  process.stdin.destroy();
+}

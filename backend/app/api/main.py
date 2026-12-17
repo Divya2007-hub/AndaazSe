@@ -9,14 +9,18 @@ from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
 
 from ..database.store import Store
+from ..integrations.cloud import Cloud
 from ..models.events import Change, Event, Input
 from .capture import capture
+from .cloud import cloud_routes
 from .cookbook import cookbook
 from .estimates import estimates
 
 
 def create_app(path):
     app = FastAPI(title="Andaaz Se")
+    cloud = Cloud(path)
+    app.state.cloud = cloud
     store = Store(path)
     sockets = defaultdict(set)
 
@@ -55,6 +59,8 @@ def create_app(path):
     @app.post("/sessions/{sid}/events")
     async def append(sid: UUID, event: Event):
         data = read(sid, event)
+        if data["complete"]:
+            cloud.options.pop(str(sid), None)
         return await broadcast(sid, data)
 
     async def broadcast(sid, data):
@@ -99,7 +105,8 @@ def create_app(path):
         finally:
             sockets[sid].discard(ws)
 
-    app.include_router(capture(path, read, broadcast))
+    app.include_router(cloud_routes(cloud, read))
+    app.include_router(capture(path, read, broadcast, cloud))
     app.include_router(estimates(path, read, broadcast))
     app.include_router(cookbook(path, read))
     return app
