@@ -1,0 +1,96 @@
+import asyncio
+import os
+import sqlite3
+from collections import defaultdict
+from uuid import UUID
+
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.encoders import jsonable_encoder
+from decimal import Decimal
+
+from .cookbook import cookbook
+from ..database.store import Store
+from ..models.events import Change, Event, Input
+
+
+def create_app(path):
+    app = FastAPI(title="Andaaz Se")
+    store = Store(path)
+    sockets = defaultdict(set)
+
+    def read(sid, event=None):
+        try:
+            return jsonable_encoder(store.state(sid, event), custom_encoder={Decimal: str})
+        except LookupError as exc:
+            raise HTTPException(404, str(exc))
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "Duplicate event ID")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+
+    @app.get("/health")
+    def health():
+        return {"status": "ok"}
+
+    @app.post("/sessions", status_code=201)
+    def create():
+        return store.create()
+
+    @app.get("/sessions/{sid}")
+    @app.get("/sessions/{sid}/state")
+    async def state(sid: UUID):
+        return read(sid)
+
+    @app.get("/sessions/{sid}/final")
+    async def final(sid: UUID):
+        data = read(sid)
+        if not data["complete"]:
+            raise HTTPException(409, "Session still cooking")
+        return data
+
+    @app.post("/sessions/{sid}/events")
+    async def append(sid: UUID, event: Event):
+        data = read(sid, event)
+        for ws in tuple(sockets[sid]):
+            try:
+                await asyncio.wait_for(ws.send_json(data), 2)
+            except (TimeoutError, WebSocketDisconnect, RuntimeError, OSError):
+                sockets[sid].discard(ws)
+        return data
+
+    @app.patch("/sessions/{sid}/events/{target}")
+    async def correct(sid: UUID, target: UUID, change: Change):
+        return await append(sid, Event(action="correct", target=target, **change.model_dump()))
+
+    @app.post("/sessions/{sid}/events/{target}/undo")
+    async def undo(sid: UUID, target: UUID, body: Input):
+        return await append(sid, Event(action="undo", target=target, **body.model_dump()))
+
+    @app.post("/sessions/{sid}/complete")
+    async def complete(sid: UUID, body: Input):
+        return await append(sid, Event(action="complete", **body.model_dump()))
+
+    @app.websocket("/sessions/{sid}/ws")
+    async def stream(ws: WebSocket, sid: UUID):
+        await ws.accept()
+        try:
+            data = read(sid)
+        except HTTPException:
+            await ws.close(code=1008)
+            return
+        sockets[sid].add(ws)
+        try:
+            await ws.send_json(data)
+            while True:
+                await ws.receive_text()
+        except WebSocketDisconnect:
+            pass
+        finally:
+            sockets[sid].discard(ws)
+
+    app.include_router(cookbook(path, read))
+    return app
+
+
+app = create_app(os.getenv("ANDAAZ_DB", "andaaz.sqlite"))
+
