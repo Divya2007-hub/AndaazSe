@@ -1,5 +1,6 @@
 "use client";
-import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
+import { useState } from "react";
+import { createBrowserRouter, createRoutesFromElements, RouterProvider, Route, Link } from "react-router-dom";
 import "@fontsource-variable/fraunces";
 import "@fontsource-variable/fraunces/wght-italic.css";
 import "@fontsource-variable/dm-sans";
@@ -8,9 +9,8 @@ import { Layout } from "./components/Layout";
 import Home from "./views/Home";
 import Studio, { Begin } from "./views/Studio";
 import { Cookbook, Viewer } from "./views/Cookbook";
-export default function Kitchen(){return (
-  <BrowserRouter>
-    <Routes>
+export default function Kitchen() {
+  const [router] = useState(() => createBrowserRouter(createRoutesFromElements(
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="studio" element={<Begin />} />
@@ -27,7 +27,6 @@ export default function Kitchen(){return (
           }
         />
       </Route>
-    </Routes>
-  </BrowserRouter>
-);
+  )));
+  return <RouterProvider router={router} />;
 }

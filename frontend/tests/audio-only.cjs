@@ -91,11 +91,13 @@ const { chromium } = require("playwright");
           setTimeout(
             () =>
               this.onresult({
-                results: [
-                  "मैंने एक किलो गाजर ली है।",
-                  "Add sugar to taste.",
-                  "धीमी आंच पर पकाना।",
-                ].map((transcript) => ({ isFinal: true, 0: { transcript } })),
+                results: (
+                  window.replay || [
+                    "मैंने एक किलो गाजर ली है।",
+                    "Add sugar to taste.",
+                    "धीमी आंच पर पकाना।",
+                  ]
+                ).map((transcript) => ({ isFinal: true, 0: { transcript } })),
               }),
             200,
           );
@@ -120,6 +122,15 @@ const { chromium } = require("playwright");
     await p.getByRole("button", { name: "New recording" }).waitFor();
     await click("New recording");
     await field("Language").waitFor();
+    const recordingUrl = p.url();
+    for (const width of [1366, 390]) {
+      await p.setViewportSize({ width, height: 844 });
+      await click("Back");
+      await p.waitForURL("**/studio");
+      await click("Forward");
+      await p.waitForURL(recordingUrl);
+      await field("Language").waitFor();
+    }
     await shot("record");
     await p.getByText("Personal measurements & recipe sources").click();
     await p.getByText("My bowls, spoons & preferences").click();
@@ -131,11 +142,125 @@ const { chromium } = require("playwright");
     await field("Transcription").selectOption("browser");
     await p.getByText("Recording options & privacy", { exact: true }).click();
     await field("I agree to record").check();
+    if (process.env.RICE_REPLAY) {
+      // Prepared speech results, real backend. Requires consented Gemini inference.
+      await p.evaluate(() => {
+        window.replay = [
+          "अब हम चाव अब हम चावल बनाएंगे",
+          "जिसमें एक कप चावल डालेंगे।",
+          "और दो ग्लास पानी डालेंगे।",
+          "और गैस पर चढ़ा के",
+          "कुकर बंद कर देना है जब तीन सीटी लगने के बाद",
+          "चावल की कुकर की ढक्कन खोलनी है",
+        ];
+      });
+      await click("Start Recording");
+      await p
+        .locator(".segments")
+        .getByText(/तीन सीटी/)
+        .first()
+        .waitFor();
+      const complete = p.waitForResponse(
+        (r) => r.url().endsWith("/complete") && r.request().method() === "POST",
+        { timeout: 180000 },
+      );
+      await click("End Recording");
+      const result = await (await complete).json();
+      await p.waitForURL("**/review/*", { timeout: 180000 });
+      console.log(
+        result.estimation.dish,
+        result.reconciliation.model,
+        result.reconciliation.method.map((x) => x.text),
+      );
+      if (
+        !result.reconciliation.model?.startsWith("gemini-") ||
+        result.estimation.dish !== "Pressure-Cooked Rice"
+      )
+        throw Error("Expected Gemini rice assembly");
+      const list = await p.locator(".ingredientList").first().innerText();
+      console.log(list);
+      if (!["1 cup", "2 glasses", "480 ml"].every((s) => list.includes(s)))
+        throw Error("Missing quantity");
+      await click("Save Recipe");
+      await p.waitForURL("**/recipe/*");
+      await p
+        .locator(".directions")
+        .getByText(/whistle|सीटी/i)
+        .first()
+        .waitFor();
+      await p.getByText("Original words & recordings").click();
+      await p
+        .locator("details[open]")
+        .getByText(/दो ग्लास पानी/)
+        .first()
+        .waitFor();
+      const pdf = p.waitForEvent("download");
+      await click("Download PDF");
+      if (await (await pdf).failure()) throw Error("PDF not downloaded");
+      console.log("Saved, original, PDF passed");
+      return;
+    }
+    if (process.env.COMMENTARY_REPLAY) {
+      // Real ASR clauses replayed through browser speech callbacks. No live speech service.
+      await p.evaluate(() => {
+        window.replay = [
+          "आज हम गाजर का हलवा बनाएंगे।",
+          "उसमें एक केजी गाजर डालेंगे। फिर धीमी आँच में पकने देंगे।",
+          "और",
+          "थोड़ा लाइक फाइव",
+          "थ्री हंड्रेड मूल दूध डालेंगे।",
+          "फिर इसको धीमी आँच में पकने देंगे।",
+          "फिर त्वो हंड्रेड ग्राम सुगर डालेंगे।",
+          "और फिर थोड़ी लाल होने तक पकने देंगे।",
+          "और फिर घी डालेंगे।",
+          "फिर जब तक गाजर मुलायम ना हो जाए तब तक गाजर पकने देंगे।",
+          "और फिर तैयार है हमारा गाजर का हलवा",
+        ];
+      });
+      await click("Start Recording");
+      await p
+        .locator(".segments")
+        .getByText(/त्वो हंड्रेड ग्राम सुगर/)
+        .first()
+        .waitFor();
+      await click("End Recording");
+      await p.waitForURL("**/review/*", { timeout: 180000 });
+      const list = p.locator(".ingredientList").first();
+      const text = await list.innerText();
+      console.log(text, providers);
+      for (const amount of ["1 kg", "200 g", "300 ml", "51 g"])
+        if (!text.includes(amount)) throw Error("Missing " + amount);
+      if (await p.locator("form.proposal:visible").count())
+        throw Error("Visible proposal");
+      await click("Edit sugar");
+      await p.getByRole("dialog").getByLabel("Amount").fill("220");
+      await click("Confirm measurement");
+      await list.getByText("220 g", { exact: true }).waitFor();
+      await click("Save Recipe");
+      await p.waitForURL("**/recipe/*");
+      await list.getByText("220 g", { exact: true }).waitFor();
+      await p.getByText("Original words & recordings").click();
+      await p
+        .locator("details[open]")
+        .getByText(/त्वो हंड्रेड ग्राम सुगर/)
+        .first()
+        .waitFor();
+      const download = p.waitForEvent("download");
+      await click("Download PDF");
+      if (await (await download).failure()) throw Error("Download failed");
+      console.log(
+        "Speech replay, consolidated amounts, correction, save, original and PDF passed",
+      );
+      return;
+    }
     await click("Start Recording");
     await p.getByText("1 kg", { exact: true }).first().waitFor();
     await p.getByText("धीमी आंच पर पकाना।").first().waitFor();
     await p.getByText(/Still listening/).waitFor();
     await p.getByText("Suggested", { exact: true }).first().waitFor();
+    await click("Back");
+    await p.getByText(/Please finish the recording/).waitFor();
+    if (p.url() !== recordingUrl) throw Error("Lost active recording");
     await shot("listening");
     await click("End Recording");
     await click("Edit Recipe");
@@ -147,7 +272,6 @@ const { chromium } = require("playwright");
     await field("Cooking duration").fill("40 minutes");
     await field("Traditional tips").fill("Stir gently and keep the heat low.");
     await click("Apply changes");
-    await field("I’ve reviewed").check();
     await click("Save Recipe");
     await p.waitForURL("**/recipe/*");
     await p
@@ -250,7 +374,6 @@ const { chromium } = require("playwright");
     await field("Amount").fill("80");
     await click("Confirm measurement");
     await p.getByText("80 g", { exact: true }).first().waitFor();
-    await field("I’ve reviewed").check();
     await click("Save Recipe");
     await p.waitForURL("**/recipe/*");
     await p.getByText("80 g", { exact: true }).first().waitFor();
@@ -267,6 +390,14 @@ const { chromium } = require("playwright");
           super();
           if (!String(url).includes("/audio/"))
             return new RealSocket(url, protocols);
+          if (window.rejectSpeech) {
+            setTimeout(
+              () =>
+                this.emit({ type: "error", code: "CredentialsProviderError" }),
+              0,
+            );
+            return;
+          }
           window.blocks = 0;
           setTimeout(() => this.emit({ type: "connected" }), 0);
         }
@@ -300,6 +431,20 @@ const { chromium } = require("playwright");
     });
     await p.getByText("Recording options & privacy", { exact: true }).click();
     await field("Transcription").selectOption("amazon");
+    await p.evaluate(() => {
+      window.rejectSpeech = true;
+    });
+    await field("I agree to record").check();
+    await click("Start Recording");
+    await p.getByText("Recording audio only", { exact: true }).waitFor();
+    await p.getByText(/Cloud speech is unavailable/).waitFor();
+    await click("End Recording");
+    await field("Language").waitFor();
+    await p.getByText(/Cloud speech is unavailable/).waitFor();
+    await p.evaluate(() => {
+      window.rejectSpeech = false;
+    });
+    console.log("Expired cloud login message and return to recording passed");
     await field("Save my original audio").check();
     await field("Language").selectOption("en-IN");
     await field("I agree to record").check();

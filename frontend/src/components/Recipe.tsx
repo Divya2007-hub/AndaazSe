@@ -104,6 +104,12 @@ export function Heading({
 export function amount(q?: string, u?: string) {
   if (!q) return "";
   const n = Number(q);
+  if (u === "piece" && n < 1)
+    return (
+      ({ "0.25": "¼", "0.5": "½", "0.75": "¾" } as Record<string, string>)[
+        String(n)
+      ] || String(n)
+    );
   if (n >= 1000 && (u === "g" || u === "ml"))
     return n / 1000 + " " + (u === "g" ? "kg" : "L");
   return (
@@ -137,14 +143,18 @@ export function Ingredients({
     suggested = false,
     phrase = "",
     edit?: () => void,
+    note = "",
   ) {
     const ref = s.estimation.ledger[name]?.reference;
     return (
       <li key={key}>
-        <span className="ingredientName">{name || "Ingredient"}</span>
+        <span className="ingredientName">
+          {name || "Ingredient"}
+          {note && <small className="block font-normal">{note}</small>}
+        </span>
         <div className="measure">
           {amount(q, u) ||
-            (/to taste|स्वादानुसार|as required/i.test(phrase)
+            (/to taste|स्वाद अनुसार|स्वादानुसार|as required/i.test(phrase)
               ? "Adjust to taste"
               : "Quantity needed")}
           {suggested && <span className="suggested">Suggested</span>}
@@ -179,45 +189,86 @@ export function Ingredients({
     <>
       <h3>Ingredients</h3>
       <ul className="ingredientList">
-        {s.ingredients.map((i) => {
-          const edits = entries(i.ingredient);
-          return row(
-            i.ingredient,
-            i.ingredient,
-            i.quantity,
-            i.unit,
-            i.estimated,
-            "",
-            onEdit && edits.length
-              ? () =>
-                  edits.length === 1
-                    ? onEdit(edits[0])
-                    : pickGroup(i.ingredient)
-              : undefined,
-          );
-        })}
-        {variables.map((v) =>
-          row(
-            v.id,
-            v.ingredient,
-            v.quantity,
-            v.unit,
-            !!v.quantity && v.status !== "CONFIRMED",
-            v.original_expression,
-            correct && v.scope === "direction" ? () => choose(v.id) : undefined,
-          ),
-        )}
-        {s.estimation.unknown.map((p) =>
-          row(
-            p.id,
-            p.ingredient || p.phrase,
-            undefined,
-            undefined,
-            false,
-            p.phrase,
-          ),
+        {s.estimation.batch ? (
+          s.estimation.batch.items.map((item, index) => {
+            const edits = item.recorded.flatMap(entries);
+            const direction = variables.find(
+              (v) => v.scope === "direction" && item.ids.includes(v.id),
+            );
+            return row(
+              item.ingredient + index,
+              item.ingredient,
+              item.quantity,
+              item.unit,
+              item.estimated,
+              item.phrase,
+              onEdit && edits.length
+                ? () =>
+                    edits.length === 1
+                      ? onEdit(edits[0])
+                      : pickGroup(item.recorded[0])
+                : correct && direction
+                  ? () => choose(direction.id)
+                  : undefined,
+              item.note,
+            );
+          })
+        ) : (
+          <>
+            {s.ingredients.map((i) => {
+              const edits = entries(i.ingredient);
+              return row(
+                i.ingredient,
+                i.ingredient,
+                i.quantity,
+                i.unit,
+                i.estimated,
+                "",
+                onEdit && edits.length
+                  ? () =>
+                      edits.length === 1
+                        ? onEdit(edits[0])
+                        : pickGroup(i.ingredient)
+                  : undefined,
+              );
+            })}
+            {variables.map((v) =>
+              row(
+                v.id,
+                v.ingredient,
+                v.quantity,
+                v.unit,
+                !!v.quantity && v.status !== "CONFIRMED",
+                v.original_expression,
+                correct && v.scope === "direction"
+                  ? () => choose(v.id)
+                  : undefined,
+              ),
+            )}
+            {s.estimation.unknown.map((p) =>
+              row(
+                p.id,
+                p.ingredient || p.phrase,
+                undefined,
+                undefined,
+                false,
+                p.phrase,
+              ),
+            )}
+          </>
         )}
       </ul>
+      {s.complete && !!s.estimation.batch?.optional.length && (
+        <details>
+          <summary>Other ingredients to consider</summary>
+          <p>Common in similar recipes, but not mentioned in yours.</p>
+          <ul className="ingredientList">
+            {s.estimation.batch.optional.map((i) =>
+              row(i.ingredient, i.ingredient, i.quantity, i.unit, true),
+            )}
+          </ul>
+        </details>
+      )}
       {!s.ingredients.length &&
         !variables.length &&
         !s.estimation.unknown.length && (
@@ -302,6 +353,9 @@ export function Ingredients({
                   "piece",
                   "cup",
                   "bowl",
+                  "glass",
+                  "packet",
+                  "sachet",
                   "spoon",
                   "tsp",
                   "tbsp",

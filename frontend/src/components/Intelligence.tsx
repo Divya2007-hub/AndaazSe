@@ -109,17 +109,24 @@ function Card({ p, resolve, s }: { p: Proposal; resolve: Resolve; s: State }) {
 
 export function Intelligence({ s, resolve }: { s: State; resolve: Resolve }) {
   const c = s.context;
-  const [open, toggle] = useState(s.complete);
-  if (!c) return null;
-  if (!c.pending.length) return null;
+  const [open, toggle] = useState(false);
+  const questions = c.pending.filter(
+    (p) => !s.estimation.batch?.covered.includes(p.id),
+  );
+  if (!questions.length) return null;
   return (
     <article className="paper intelligence">
       <button aria-expanded={open} onClick={() => toggle(!open)}>
         <NotebookPen size={20} />
-        {open ? "Hide questions" : "Check a few details"} ({c.pending.length})
+        {open ? "Hide questions" : "Optional review"} ({questions.length})
       </button>
       {open &&
-        c.pending.map((p) => <Card key={p.id} p={p} s={s} resolve={resolve} />)}
+        questions.map((p) => (
+          <details key={p.id}>
+            <summary>{p.ingredient || p.phrase}</summary>
+            <Card p={p} s={s} resolve={resolve} />
+          </details>
+        ))}
     </article>
   );
 }

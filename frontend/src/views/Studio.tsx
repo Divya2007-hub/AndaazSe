@@ -44,7 +44,7 @@ export function Begin() {
             try {
               const s = await api<State>("/sessions", "POST");
               localStorage.setItem("active", s.session_id);
-              go("/studio/" + s.session_id, { replace: true });
+              go("/studio/" + s.session_id);
             } catch (e) {
               set(String(e));
               lock(false);
@@ -85,6 +85,9 @@ function Session({ id, review }: { id: string; review: boolean }) {
       const current = await api<State>("/sessions/" + id);
       if (
         !current.ingredients.length &&
+        !current.history.some((e) => e.source === "speech") &&
+        !(await api<{ segments: unknown[] }>("/sessions/" + id + "/capture"))
+          .segments.length &&
         !current.estimation.variables?.length &&
         !current.estimation?.unknown.length &&
         !current.context.pending.length &&
@@ -291,7 +294,14 @@ function Session({ id, review }: { id: string; review: boolean }) {
                   : undefined
               }
             />
-            {[...s.planned, ...s.suggested].map((e) => (
+            {[
+              ...s.planned.filter(
+                (e) =>
+                  !s.complete ||
+                  !s.estimation.batch?.items.some((i) => i.ids.includes(e.id)),
+              ),
+              ...s.suggested,
+            ].map((e) => (
               <div className="line" key={e.id}>
                 {e.action === "plan" ? "Planned" : "Suggested"} · {e.ingredient}{" "}
                 · {e.quantity} {e.unit}
@@ -395,14 +405,7 @@ function Session({ id, review }: { id: string; review: boolean }) {
               save();
             }}
           >
-            <label>
-              <input key={s.history.length} type="checkbox" required /> I’ve
-              reviewed the quantities and method
-            </label>
-            <button
-              className="btn"
-              disabled={!hasFood || !!editing || !!s.context.pending.length}
-            >
+            <button className="btn" disabled={!hasFood || !!editing}>
               <BookmarkCheck />
               Save Recipe
             </button>

@@ -13,8 +13,10 @@ DENSITY = {
 CARROT = "Canadian Nutrient File · raw carrot, small to large"
 STANDARD = "Kitchen convention · 240 ml cup / 15 ml tbsp / 5 ml tsp"
 MEASURES = {
-    "bowl": "વાટકી katora katori bowl कटोरा कटोरी",
-    "spoon": "ચમચી spoon chamach chammach चम्मच",
+    "packet": "packet packets pack packs पैकेट पैकेट्स",
+    "glass": "glass glasses गिलास ग्लास गिलासों गिलासे gilas glassful",
+    "bowl": "વાટકી katora katori katoris bowl bowls कटोरा कटोरी कटोरियां कटोरियाँ बाउल",
+    "spoon": "ચમચી spoon spoons chamach chammach chamcha चम्मच चमच चम्मचे स्पून",
     "pinch": "pinch chutki चुटकी",
     "handful": "handful mutthi मुट्ठी",
     "cup": "cup cups कप",

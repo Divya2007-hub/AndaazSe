@@ -83,6 +83,8 @@ def infer(request, preview, execute, consent=False):
     payload = json.dumps(
         {
             "speech": request.text,
+            "preceding_speech": [turn["text"] for turn in request.context.get("recent", [])[-3:]],
+            "last_ingredient": request.context.get("focus"),
             "cue_words": cue_types(request.text),
             "ingredients": [x.ingredient for x in preview.events if x.ingredient][:8],
             "dish": request.context.get("dish"),

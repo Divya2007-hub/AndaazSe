@@ -6,6 +6,7 @@ from .references import SQLiteCatalog
 
 def initialize(db):
     db.executescript("""
+    CREATE TABLE IF NOT EXISTS conversation_results(session TEXT PRIMARY KEY, digest TEXT NOT NULL, data TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS direction_edits(session TEXT,id TEXT,data TEXT,PRIMARY KEY(session,id));
     CREATE TABLE IF NOT EXISTS adjustments(profile TEXT,ingredient TEXT,percent INTEGER,PRIMARY KEY(profile,ingredient));
     CREATE TABLE IF NOT EXISTS profiles(name TEXT PRIMARY KEY);

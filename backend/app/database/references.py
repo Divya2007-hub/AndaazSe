@@ -61,6 +61,13 @@ class Reference(BaseModel):
         "240 ml cup, 15 ml tbsp, 5 ml tsp. Density conversions only where documented."
     )
     method_group: str = "unspecified"
+    # Optional matching constraints for technique-specific measurements.
+    requires: list[str] = Field(default_factory=list)
+    conflicts: list[str] = Field(default_factory=list)
+    stage_for: list[str] = Field(default_factory=list)
+    cooking_liquid: str | None = None
+    liquid_note: str = ""
+    display_units: dict[str, Literal["sachet","tbsp"]] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def validate_reference(self):

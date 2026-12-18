@@ -66,6 +66,20 @@ type Row = {
   incompatible?: boolean;
 };
 export type Projection = {
+  batch?: {
+    items: {
+      ingredient: string;
+      quantity?: string;
+      unit?: string;
+      estimated: boolean;
+      note: string;
+      phrase: string;
+      ids: string[];
+      recorded: string[];
+    }[];
+    optional: { ingredient: string; quantity: string; unit: string }[];
+    covered: string[];
+  };
   variables?: {
     id: string;
     ingredient: string;

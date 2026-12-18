@@ -73,6 +73,9 @@ def create_workspace(path):
 
     @app.post("/sessions/{sid}/events")
     async def append(sid: UUID, event: Event):
+        if event.action == "complete" and cloud.consent(sid).text:
+            from ..agents.whole_recipe import prepare
+            await asyncio.to_thread(prepare, cloud, sid)
         data = read(sid, event)
         if data["complete"]:
             cloud.options.pop(str(sid), None)

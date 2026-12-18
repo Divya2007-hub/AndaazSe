@@ -44,6 +44,8 @@ def rank(refs, dish, names, stages, region="", servings=None):
     name = (dish or "").casefold()
     methods = set(" ".join(stages).lower().split())
     ranked = []
+    # Shared staples are weaker dish evidence than distinctive ingredients.
+    dishes = {n: {r.dish for r in refs if n in r.ingredients} for n in names}
     for r in refs:
         overlap = names.intersection(r.ingredients)
         match = name in [x.casefold() for x in [r.dish, *r.aliases]]
@@ -54,6 +56,7 @@ def rank(refs, dish, names, stages, region="", servings=None):
                 6 * len(overlap)
                 + 30 * len(overlap) / max(1, len(names | set(r.ingredients)))
             ),
+            distinctive=round(sum(18 / len(dishes[n]) for n in overlap)),
             method=6 if methods.intersection(r.method.split()) else 0,
             region=5 if region and region.casefold() == r.region.casefold() else 0,
             servings=4 if servings and servings == r.servings else 0,
@@ -73,6 +76,12 @@ def choose(ranked, names, dish):
     if dish and dish.casefold() not in ("halwa", "हलवा"):
         return None
     runner = next((score for score, ref, _ in ranked if ref.dish != r.dish), 0)
+    if (
+        len(names) >= 2
+        and names <= {r.main, "water", "salt"}
+        and set(r.ingredients) - names - {"water", "salt"}
+    ):
+        return None
     if not points["main"] or best - runner < 7:
         return None
     # A single ingredient must distinguish the anchor from other dishes.
@@ -92,6 +101,17 @@ def targets(group, scale, units):
 
 
 def project(state, refs, settings, profile, unknown):
+    conversation = state.get("conversation", {})
+    covered = conversation.get("covered", [])
+    if covered:
+        context = state["context"]
+        state = {
+            **state,
+            "context": {
+                **context,
+                "pending": [p for p in context["pending"] if p["id"] not in covered],
+            },
+        }
     ctx = state["context"]
     pending = [p for p in ctx["pending"] if p["action"] == "add" and not p["quantity"]]
     explicit = [p for p in ctx["pending"] if p["action"] == "add" and p["quantity"]]
@@ -140,21 +160,98 @@ def project(state, refs, settings, profile, unknown):
         for p in [*state["lots"], *pending, *unknown, *explicit]
         if p["ingredient"]
     }
-    from .spoken import declared,known_scales,variables
-    directions=declared(state,profile)
+    from .spoken import declared, known_scales, variables
+
+    directions = declared(state, profile)
+    recovered = conversation.get("rows", [])
+    replaced = {x["id"] for x in recovered} | {
+        s["parent"] for s in conversation.get("steps", [])
+    }
+    directions = [x for x in directions if x["id"] not in replaced] + recovered
     for direction in directions:
-        edit=settings.get("edits",{}).get(direction["id"])
-        if edit:direction.update(edit,status="CONFIRMED")
+        edit = settings.get("edits", {}).get(direction["id"])
+        if edit:
+            direction.update(edit, status="CONFIRMED")
+    # A package count and its stated weight describe the same batch.
+    packet_counts = {}
+    for d in directions:
+        if d.get("unit") == "packet" and d.get("quantity"):
+            packet_counts[d["ingredient"]] = D(d["quantity"])
+    weighted = {d["ingredient"] for d in directions if d.get("unit") in {"kg", "g"}}
+    weighted.update(units)
+    # Reusing drained noodles or stating the package weight is not another addition.
+    directions = [
+        d
+        for d in directions
+        if not (
+            d["ingredient"] in packet_counts
+            and not d.get("quantity")
+            and not re.search(r"more|another|और|aur ", d["phrase"], re.I)
+        )
+    ]
+    directions = [
+        d
+        for d in directions
+        if d.get("unit") != "packet" or d["ingredient"] not in weighted
+    ]
     names.update(r["ingredient"] for r in directions)
+    title = ctx["dish"]
+    announced = conversation.get("announcements", [])
+    matches = [
+        (len(alias), ref.dish)
+        for ref in refs
+        for alias in [ref.dish, *ref.aliases]
+        if any(
+            re.search(r"(?<!\S)" + re.escape(alias.casefold()) + r"(?!\S)", line)
+            for line in announced
+        )
+        and (ref.method_group != "pressure" or conversation.get("pressure"))
+    ]
+    description = (title or conversation.get("dish") or "").casefold()
+    refs = [
+        r
+        for r in refs
+        if not any(word.casefold() in description for word in r.conflicts)
+    ]
+    techniques = {
+        r.dish
+        for r in refs
+        if r.requires
+        and set(r.requires) <= names
+        and r.validation == "validated"
+        and r.provenance == "published"
+    }
+    if (
+        len(techniques) == 1
+        and not matches
+        and not title
+        and not conversation.get("dish")
+    ):
+        title = next(iter(techniques))
+    elif matches:
+        title = max(matches)[1]
+    elif conversation.get("dish") and (
+        not title or title.casefold() in {"halwa", "हलवा"}
+    ):
+        title = conversation["dish"]
+    refs = [
+        r
+        for r in refs
+        if r.method_group != "pressure"
+        or conversation.get("pressure")
+        or title == r.dish
+    ]
     ranked = rank(
-        refs,
-        ctx["dish"],
+        [ref for ref in refs if not ref.stage_for],
+        title,
         names,
         ctx["stages"],
         settings.get("region", ""),
         settings.get("servings"),
     )
-    dish = choose(ranked, names, ctx["dish"])
+    dish = choose(ranked, names, title) or (
+        title if conversation.get("dish") or announced else None
+    )
     group = [x for x in ranked if x[1].dish == dish]
     included_ids = {x[1].id for x in group}
     group.extend(
@@ -180,8 +277,27 @@ def project(state, refs, settings, profile, unknown):
         for k, v in ledger.items()
         if v["confirmed"] > 0 and k not in incompatible
     }
-    known_scales(directions,confirmed,units,profile)
+    from .batch import spoken_scales, summarize
+
+    spoken_scales([*directions, *explicit], confirmed, units)
+    known_scales(directions, confirmed, units, profile)
+    for name, count in packet_counts.items():
+        confirmed[name + " packets"] = count
+        units[name + " packets"] = "piece"
     refs_for_dish = [x[1] for x in group]
+    # Package count and mass are alternative bases, never two independent votes.
+    for index, ref in enumerate(refs_for_dish):
+        packets = ref.main + " packets"
+        if packets not in ref.ingredients:
+            continue
+        use_packets = ref.main not in confirmed and packets in confirmed
+        omit = ref.main if use_packets else packets
+        refs_for_dish[index] = ref.model_copy(
+            update={
+                "main": packets if use_packets else ref.main,
+                "ingredients": {k: v for k, v in ref.ingredients.items() if k != omit},
+            }
+        )
     recommendations, issues = compare(
         refs_for_dish,
         confirmed,
@@ -190,6 +306,24 @@ def project(state, refs, settings, profile, unknown):
         settings.get("method", ""),
         settings.get("adjustments"),
     )
+    # Only explicitly compatible sub-recipes may supply a missing measure.
+    # Keep different stages separate and prefer direct evidence for the dish.
+    stages = {}
+    for ref in refs:
+        if dish in ref.stage_for and ref.main in confirmed:
+            stages.setdefault(ref.dish, []).append(ref)
+    for stage in stages.values():
+        scaled, _ = compare(
+            stage, confirmed, units, settings.get("variant", "standard")
+        )
+        for name, target in scaled.items():
+            recommendations.setdefault(name, target)
+    for ref in refs_for_dish:
+        for name, target in recommendations.items():
+            if ref.id in target["reference_ids"] and name in ref.display_units:
+                target["display_unit"] = ref.display_units[name]
+            if ref.cooking_liquid == name:
+                target["liquid_note"] = ref.liquid_note
     for n in recommendations:
         row(n)
     if DEMO_PRIOR and main in confirmed and main in ledger:
@@ -325,9 +459,12 @@ def project(state, refs, settings, profile, unknown):
                             pooled=data["pooled"],
                         )
         estimates[p["id"]] = estimate
+    batch = summarize(state, directions, ledger, unknown, estimates)
+    batch["covered"].extend(covered)
     return dict(
         dish=dish,
-        variables=variables(state,directions,estimates,ledger),
+        batch=batch,
+        variables=variables(state, directions, estimates, ledger),
         issues=issues,
         main=main,
         ledger=ledger,

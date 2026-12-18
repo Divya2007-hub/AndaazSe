@@ -1,3 +1,4 @@
+import { useBlocker } from "react-router-dom";
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { Mic, Square, LoaderCircle } from "lucide-react";
 import { motion } from "framer-motion";
@@ -40,7 +41,8 @@ export default function Capture({
     audio = useRef<AudioContext | null>(null),
     mounted = useRef(true),
     stopping = useRef(false),
-    failed = useRef(false);
+    failed = useRef(false),
+    received = useRef(false);
   const transcript = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const box = transcript.current;
@@ -68,11 +70,19 @@ export default function Capture({
     setStage("Opening your microphone");
     fail("");
     failed.current = false;
+    received.current = false;
+    report("");
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      setStage("");
+      fail(
+        "Microphone recording needs HTTPS or localhost and a recent browser such as Edge or Chrome.",
+      );
+      return;
+    }
     let stream: MediaStream | undefined;
+    let prepared: AudioContext | undefined;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
-      rec.current = recorder;
+      if (mode === "amazon") prepared = await AmazonSpeech.prepare();
       rid.current = crypto.randomUUID();
       chunks.current = [];
       await api(t.base + "/cloud", "PUT", {
@@ -80,11 +90,23 @@ export default function Capture({
         text: consent,
         storage: store,
       });
-      await api(path(), "PUT", { status: "active", consent: true, language });
       if (!mounted.current) {
-        release();
+        await prepared?.close();
         return;
       }
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      rec.current = recorder;
+      if (!mounted.current) {
+        release();
+        await prepared?.close();
+        return;
+      }
+      const registration = api(path(), "PUT", {
+        status: "active",
+        consent: true,
+        language,
+      });
       let bytes = 0;
       recorder.ondataavailable = (e) => {
         if (e.data.size) {
@@ -94,10 +116,19 @@ export default function Capture({
             void end();
         }
       };
-      recorder.onerror = () =>
-        fail("Recording error. End recording to review the transcript.");
+      const interrupted = () => {
+        if (!mounted.current || stopping.current) return;
+        failed.current = true;
+        fail(
+          "Recording stopped. Check your microphone connection and start again.",
+        );
+        void end();
+      };
+      recorder.onerror = interrupted;
+      stream.getAudioTracks()[0].onended = interrupted;
       recorder.start(1000);
       setActive(true);
+      setStage("");
       tick(0);
       silence(false);
       hear("");
@@ -121,6 +152,8 @@ export default function Capture({
               t.base + "/audio/" + rid.current,
               stream.getAudioTracks()[0],
               report,
+              registration,
+              prepared,
             )
           : new BrowserSpeech());
       report(mode === "amazon" ? "Connecting" : "Browser speech");
@@ -133,16 +166,40 @@ export default function Capture({
           text: string,
           meta?: { start_seconds?: number; end_seconds?: number },
         ) => {
-          if (mounted.current) t.add(text, "speech", rid.current, meta);
+          if (mounted.current && text.trim()) {
+            received.current = true;
+            t.add(text, "speech", rid.current, meta);
+          }
         },
-        () => {
+        (reason) => {
+          if (!mounted.current) return;
           failed.current = true;
+          const message =
+            mode === "browser"
+              ? "Browser speech recognition was interrupted. Check browser permissions and your connection."
+              : /credential|expired|invalidclienttoken|unrecognizedclient|accessdenied|loginrefresh/i.test(
+                    reason,
+                  )
+                ? "Cloud speech is unavailable. The app owner needs to sign in to AWS again or check access."
+                : /capture/i.test(reason)
+                  ? "We couldn’t process microphone audio for live speech."
+                  : /timeout/i.test(reason)
+                    ? "The last words didn’t arrive in time. Check your transcript for gaps."
+                    : "Live transcription lost its connection. Check your network and try again.";
           fail(
-            "We couldn’t keep up with your words. Recording continues. Check the transcript for gaps.",
+            message +
+              (mode === "amazon"
+                ? " For a new recording, you can choose Use browser speech under Recording options & privacy."
+                : ""),
           );
         },
       );
+      await registration;
     } catch (e) {
+      void speech.current?.stop(true);
+      if (prepared && prepared.state !== "closed")
+        void prepared.close().catch(() => {});
+      speech.current = null;
       stream?.getTracks().forEach((x) => x.stop());
       release();
       rec.current = null;
@@ -150,7 +207,15 @@ export default function Capture({
       fail(
         e instanceof DOMException && e.name === "NotAllowedError"
           ? "Allow microphone access in your browser to start recording."
-          : "We couldn’t start recording. Check your microphone or choose another option under Recording options & privacy.",
+          : e instanceof DOMException && e.name === "NotFoundError"
+            ? "No microphone found. Connect one and try again."
+            : e instanceof DOMException && e.name === "NotReadableError"
+              ? "Your microphone is unavailable. Close other apps using it and check Windows microphone settings."
+              : mode === "amazon" && !prepared
+                ? "Live audio processing is unavailable. Choose browser speech under Recording options & privacy."
+                : !stream
+                  ? "We couldn’t open your microphone. Check your browser settings."
+                  : "We couldn’t start recording. Check your connection and try again.",
       );
     } finally {
       setStage("");
@@ -161,14 +226,16 @@ export default function Capture({
     stopping.current = true;
     try {
       const recorder = rec.current;
-      if (recorder && recorder.state !== "inactive") {
+      if (recorder && speech.current) {
         setStage("Finishing the recording");
         const stopped = new Promise<void>(
           (resolve) => (recorder.onstop = () => resolve()),
         );
-        recorder.stop();
-        const finalSpeech = speech.current?.stop();
-        await stopped;
+        const running = recorder.state !== "inactive";
+        if (running) recorder.stop();
+        const finalSpeech = speech.current.stop();
+        speech.current = null;
+        if (running) await stopped;
         release();
         setActive(false);
         setStage("Receiving the last spoken words");
@@ -199,9 +266,10 @@ export default function Capture({
         rec.current = null;
         chunks.current = [];
       }
-      if (failed.current) {
+      if (failed.current) return;
+      if (recorder && !received.current) {
         fail(
-          "Transcription was interrupted. Check for gaps before reviewing, or start another recording with browser speech.",
+          "No words were recognised. Check the microphone and selected language, then record again.",
         );
         return;
       }
@@ -213,6 +281,17 @@ export default function Capture({
       stopping.current = false;
     }
   }
+  const capturing = active || !!stage || !!rec.current;
+  const blocker = useBlocker(capturing);
+  useEffect(() => {
+    if (!capturing) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [capturing]);
   if (complete) return <p>Your recording has finished.</p>;
   if (stage)
     return (
@@ -229,8 +308,17 @@ export default function Capture({
   return (
     <article className={"paper capture" + (active ? " recording" : "")}>
       <div className="center recorderTop">
-        <div className="eyebrow">{active ? "Recording" : "Family recipes"}</div>
-        <h1>{active ? "Listening to your recipe…" : "Record your recipe"}</h1>
+        {blocker.state === "blocked" && (
+        <p role="alert">Please finish the recording before leaving this page.</p>
+      )}
+      <div className="eyebrow">{active ? "Recording" : "Family recipes"}</div>
+        <h1>
+          {active
+            ? failed.current
+              ? "Recording audio only"
+              : "Listening to your recipe…"
+            : "Record your recipe"}
+        </h1>
         {active ? (
           <>
             <div className="soundMark">
@@ -241,11 +329,13 @@ export default function Capture({
               {String(elapsed % 60).padStart(2, "0")}
             </div>
             <p role="status">
-              {quiet
-                ? "Still listening. Continue whenever you’re ready."
-                : status === "Connecting"
-                  ? "Connecting to the speech service…"
-                  : "Speak naturally and pause whenever you like."}
+              {failed.current
+                ? "Live transcription stopped. End Recording when you’re ready."
+                : quiet
+                  ? "Still listening. Continue whenever you’re ready."
+                  : status === "Connecting"
+                    ? "Connecting to the speech service…"
+                    : "Speak naturally and pause whenever you like."}
             </p>
           </>
         ) : (
@@ -354,19 +444,22 @@ export default function Capture({
           <div ref={transcript} aria-live="polite" className="segments">
             {t.lines.map((x) => (
               <div key={x.id}>
-                {x.text}{" "}
+                {active ? (x.original ?? x.text) : x.text}{" "}
                 {!active && (
                   <button onClick={() => t.change(x, true)}>Edit words</button>
                 )}
               </div>
             ))}
             {t.waiting.map((x) => (
-              <p key={x.id}>{x.text} · Writing this down…</p>
+              <p key={x.id}>{x.text}</p>
             ))}
             {partial && <p>{partial}</p>}
-            {!partial && !t.lines.length && !t.waiting.length && (
-              <p>Your words will appear here as you speak.</p>
-            )}
+            {!failed.current &&
+              !partial &&
+              !t.lines.length &&
+              !t.waiting.length && (
+                <p>Your words will appear here as you speak.</p>
+              )}
           </div>
         </>
       )}

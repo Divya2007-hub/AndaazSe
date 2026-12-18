@@ -25,7 +25,7 @@ def declared(state, profile):
         text = clean(e.transcript)
         names = foods(text)
         if not names or not re.search(
-            r"daal|dalna|daalo| le lo| lo$|डाल|add |નાખ|ઉમેર| લો", text
+            r"to taste|स्वाद\s*अनुसार|स्वादानुसार|as required|daal|dalna|daalo| le lo| lo$|डाल|add |નાખ|ઉમેર| લો", text
         ):
             continue
         name = names[-1]
@@ -84,7 +84,7 @@ def variables(state, rows, estimates, ledger):
         value = guess.get("quantity")
         status = (
             p.get("status")
-            if p.get("status") == "CONFIRMED"
+            if p.get("status") in {"CONFIRMED", "INFERRED"}
             else "NEEDS_CONFIRMATION"
             if p.get("quantity")
             else "PENDING"
@@ -141,11 +141,12 @@ def cue_types(text):
     return [
         key
         for key, pattern in {
+            "pressure": r"सीटी|सिटी|whistles?|seeti|siti|pressure cooker|कुकर",
             "timing": r"minutes?|seconds?|mins?|hours?|मिनट|મિનિટ",
-            "temperature": r"degrees?|°|heat|flame|आंच|તાપ",
-            "colour": r"colo[u]?r|golden|रंग|રંગ",
+            "temperature": r"degrees?|°|heat|flame|आंच|आँच|તાપ",
+            "colour": r"colo[u]?r|golden|रंग|लाल|રંગ",
             "consistency": r"consistency|thicken|thick|runny|syrupy|reduce|गाढ़|ઘટ્ટ",
-            "texture": r"soft|thick|dry|smooth|नरम|गाढ़|નરમ",
+            "texture": r"soft|thick|dry|smooth|नरम|मुलायम|गाढ़|નરમ",
             "readiness": r"until|when|jab|reduce|जब|સુધી",
         }.items()
         if re.search(pattern, text, re.I)

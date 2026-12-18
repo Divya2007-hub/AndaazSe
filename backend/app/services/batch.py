@@ -1,0 +1,209 @@
+"""A recipe-level view. Never allocate a reference total to individual events."""
+
+import re
+from decimal import ROUND_HALF_UP
+from decimal import Decimal as D
+
+from .averages import fmt
+from .measures import canonical
+
+
+def practical(value, unit):
+    n = D(value)
+    step = D(1) if n >= 10 else D("0.1") if n >= 1 else D("0.01")
+    return fmt(n.quantize(step, rounding=ROUND_HALF_UP) or n)
+
+
+def metric(q, unit):
+    if unit in {"kg", "litre", "l"}:
+        return D(q) * 1000, "g" if unit == "kg" else "ml"
+    return D(q), unit
+
+
+def spoken_scales(rows, confirmed, units):
+    # A clear recipe direction can establish a provisional batch size, even
+    # though it is not proof that the cook actually added that amount.
+    totals = {}
+    for p in rows:
+        if (
+            not p.get("ingredient")
+            or not p.get("quantity")
+            or p.get("unit") not in {"kg", "g", "litre", "l", "ml", "piece"}
+        ):
+            continue
+        if re.search(
+            r"maybe|perhaps|roughly|about|लगभग|शायद|[?]", p["phrase"], re.IGNORECASE
+        ):
+            continue
+        name = canonical(p["ingredient"])
+        q, u = metric(p["quantity"], p["unit"])
+        totals.setdefault(name, {}).setdefault(u, D(0))
+        totals[name][u] += q
+    for name, amounts in totals.items():
+        if len(amounts) != 1:
+            continue
+        unit, value = next(iter(amounts.items()))
+        if name not in units:
+            units[name], confirmed[name] = unit, value
+        elif name in confirmed and units[name] == unit:
+            confirmed[name] += value
+
+
+def summarize(state, directions, ledger, unknown, estimates):
+    groups = {}
+    for item in state["ingredients"]:
+        name = canonical(item["ingredient"])
+        groups.setdefault(name, []).append(dict(item, recorded=True))
+    for item in [*directions, *state["context"]["pending"], *unknown]:
+        if item.get("action", "add") != "add" or not item.get("ingredient"):
+            continue
+        name = canonical(item["ingredient"])
+        entry = dict(item, estimated=item.get("status") != "CONFIRMED")
+        guess = estimates.get(item["id"], {})
+        if (
+            not entry.get("quantity")
+            and guess.get("quantity")
+            and guess.get("calibration")
+        ):
+            entry.update(quantity=guess["quantity"], unit=guess["unit"], estimated=True)
+        groups.setdefault(name, []).append(entry)
+    result = []
+    reviewable = []
+    for name, items in groups.items():
+        ref = ledger.get(name, {}).get("reference")
+        amounts = {}
+        vague = []
+        for i in items:
+            if not i.get("quantity"):
+                vague.append(i)
+                continue
+            q, unit = metric(i["quantity"], i["unit"])
+            amounts[unit] = amounts.get(unit, D(0)) + q
+        if not amounts:
+            amounts[ref["unit"] if ref else None] = D(0)
+        for unit, total in amounts.items():
+            relevant = [
+                i
+                for i in items
+                if i.get("quantity") and metric(i["quantity"], i["unit"])[1] == unit
+            ]
+            suggested = any(i["estimated"] for i in relevant)
+            value = fmt(total) if total else None
+            note = ""
+            compatible = ref and ref["unit"] == unit and len(amounts) == 1
+            if unit == "glass":
+                if ref and ref["unit"] == "ml":
+                    note = f"Suggested volume for this batch: {practical(ref['mean'], 'ml')} ml. Glass sizes vary."
+                unit = "glass" if total == 1 else "glasses"
+            if compatible:
+                target = practical(ref["mean"], unit)
+                low, high = map(D, ref["target"])
+                if vague and D(target) > total:
+                    if total:
+                        note = f"{fmt(total)} {unit} specified. Suggestion includes the extra."
+                    value, suggested = target, True
+                elif vague:
+                    note = f"Extra amount unclear. Similar recipes suggest {target} {unit} in total."
+                elif total > high * D("1.5") or total < low / 2:
+                    note = (
+                        f"Check this amount. Similar recipes suggest {target} {unit}."
+                    )
+                reviewable.extend(i["id"] for i in vague)
+            elif vague and total:
+                note = "Extra amount unclear."
+            if compatible and suggested and not total:
+                if unit == "piece" and ref.get("display_unit") == "sachet":
+                    unit = "sachet" if value == "1" else "sachets"
+                elif unit == "piece" and D(value) < 1:
+                    value = fmt(
+                        (D(value) * 4).quantize(D(1), rounding=ROUND_HALF_UP) / 4
+                        or D(value)
+                    )
+                elif unit == "ml" and ref.get("display_unit") == "tbsp":
+                    value = fmt(
+                        (D(value) / 15).quantize(D(1), rounding=ROUND_HALF_UP)
+                        or D(value) / 15
+                    )
+                    unit = "tbsp"
+                elif ref.get("liquid_note"):
+                    note = ref["liquid_note"]
+            if unit == "packet" and total != 1:
+                unit = "packets"
+            if total and not vague and len(amounts) > 1:
+                note = "Check the units before combining amounts."
+            result.append(
+                {
+                    "ingredient": name,
+                    "quantity": value,
+                    "unit": unit,
+                    "estimated": suggested,
+                    "note": note,
+                    "phrase": " ".join(i.get("phrase", "") for i in vague),
+                    "ids": [i["id"] for i in relevant + vague if i.get("id")],
+                    "recorded": [
+                        i["ingredient"] for i in relevant if i.get("recorded")
+                    ],
+                }
+            )
+    if any(v.get("reference") for v in ledger.values()):
+        for p in state["context"]["pending"]:
+            if (
+                p["action"] == "add"
+                and p.get("ingredient")
+                and p.get("quantity")
+                and p["unit"] in {"kg", "g", "ml", "litre", "piece"}
+                and not re.search(
+                    r"maybe|perhaps|roughly|about|लगभग|शायद|[?]",
+                    p["phrase"],
+                    re.IGNORECASE,
+                )
+                and (
+                    canonical(p["ingredient"]) in ledger
+                    or any(
+                        canonical(p["ingredient"]) == v["reference"]["scaling"]
+                        for v in ledger.values()
+                        if v.get("reference")
+                    )
+                )
+            ):
+                reviewable.append(p["id"])
+    mentioned = set(groups) | {
+        canonical(x) for x in state["context"].get("mentioned", [])
+    }
+    mentioned.update(canonical(x["ingredient"]) for x in state["context"]["plans"])
+    for event in state.get("history", []):
+        name = event.get("ingredient") if isinstance(event, dict) else event.ingredient
+        if name:
+            mentioned.add(canonical(name))
+    evidence = [v["reference"] for v in ledger.values() if v.get("reference")]
+    sources = {rid for r in evidence for rid in r["reference_ids"]}
+    missing = [
+        {
+            "ingredient": n,
+            "quantity": practical(v["reference"]["mean"], v["reference"]["unit"]),
+            "unit": v["reference"]["unit"],
+        }
+        for n, v in ledger.items()
+        if n not in mentioned
+        and v.get("reference")
+        and v["reference"]["matches"] >= 2
+        and v["reference"]["matches"] * 2 > len(sources)
+    ]
+    for name, data in ledger.items():
+        ref = data.get("reference")
+        if name in mentioned or not ref or not ref.get("liquid_note"):
+            continue
+        missing = [item for item in missing if item["ingredient"] != name]
+        result.append(
+            dict(
+                ingredient=name,
+                quantity=practical(ref["mean"], ref["unit"]),
+                unit=ref["unit"],
+                estimated=True,
+                ids=[],
+                recorded=[],
+                phrase="",
+                note=ref["liquid_note"],
+            )
+        )
+    return {"items": result, "optional": missing, "covered": reviewable}

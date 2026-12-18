@@ -34,7 +34,7 @@ class Remember(BaseModel):
 class Direction(BaseModel):
     ingredient:str=Field(min_length=1,max_length=80)
     quantity:Decimal=Field(gt=0,le=1000000,decimal_places=6)
-    unit:Literal["g","kg","ml","litre","bowl","spoon","tsp","tbsp","piece","cup","pinch","handful"]
+    unit:Literal["g","kg","ml","litre","bowl","spoon","glass","packet","sachet","tsp","tbsp","piece","cup","pinch","handful"]
     confirmed:Literal[True]
 
 class Taste(BaseModel):

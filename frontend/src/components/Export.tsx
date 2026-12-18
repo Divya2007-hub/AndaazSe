@@ -13,31 +13,42 @@ function sections(r: Recipe) {
   ]
     .filter(Boolean)
     .join("  ·  ");
-  const ingredients = [
-    ...r.ingredients.map(
-      (i) =>
-        i.ingredient +
-        " · " +
-        amount(i.quantity, i.unit) +
-        " · " +
-        (i.estimated ? "Suggested" : "Confirmed"),
-    ),
-    ...(r.estimation.variables || [])
-      .filter((x) => x.scope === "direction")
-      .map(
-        (v) =>
-          v.ingredient +
-          " · " +
-          (amount(v.quantity, v.unit) || v.original_expression) +
-          " · " +
-          (v.status === "INFERRED"
-            ? "Suggested"
-            : v.status === "CONFIRMED"
-              ? "Confirmed"
-              : "Quantity needed"),
-      ),
-    ...r.estimation.unknown.map((p) => p.phrase + " · Quantity needed"),
-  ];
+  const ingredients = r.estimation.batch
+    ? r.estimation.batch.items.map((i) =>
+        [
+          i.ingredient,
+          amount(i.quantity, i.unit) || i.phrase || "Quantity needed",
+          i.estimated ? "Suggested" : i.quantity ? "Confirmed" : "",
+          i.note,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      )
+    : [
+        ...r.ingredients.map(
+          (i) =>
+            i.ingredient +
+            " · " +
+            amount(i.quantity, i.unit) +
+            " · " +
+            (i.estimated ? "Suggested" : "Confirmed"),
+        ),
+        ...(r.estimation.variables || [])
+          .filter((x) => x.scope === "direction")
+          .map(
+            (v) =>
+              v.ingredient +
+              " · " +
+              (amount(v.quantity, v.unit) || v.original_expression) +
+              " · " +
+              (v.status === "INFERRED"
+                ? "Suggested"
+                : v.status === "CONFIRMED"
+                  ? "Confirmed"
+                  : "Quantity needed"),
+          ),
+        ...r.estimation.unknown.map((p) => p.phrase + " · Quantity needed"),
+      ];
   const method = (
     r.reconciliation?.method.map((m) => m.text) || r.instructions
   ).map((m, i) => i + 1 + ". " + m);

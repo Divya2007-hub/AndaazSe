@@ -76,9 +76,8 @@ def cookbook(path, read,cloud):
                 raise HTTPException(
                     409, "Complete and review the current version first"
                 )
-            if state["context"]["pending"]:
-                raise HTTPException(409, "Review pending proposals before saving")
-            if not state["ingredients"] and not state["estimation"]["unknown"] and not state["estimation"]["variables"]:
+            # Save the displayed snapshot. Pending corrections stay unapplied and editable.
+            if not state["estimation"]["batch"]["items"]:
                 raise HTTPException(422, "Add an ingredient before saving")
             for field in ("profile", "profiles", "preferences"):
                 state["estimation"].pop(field, None)

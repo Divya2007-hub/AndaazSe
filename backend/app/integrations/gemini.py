@@ -63,16 +63,21 @@ def select(names, configured):
     return max(matches, key=lambda m: (int(m[1]), int(m[2] or 0), bool(m[3])))[0]
 
 
-def create():
+def create(*, final=False):
     args = credentials()
     name = select(
-        available(args), os.getenv("ANDAAZ_MODEL", "gemini-3.1-flash-lite").strip()
+        available(args),
+        (
+            os.getenv("ANDAAZ_FINAL_MODEL", "gemini-3.1-flash-lite")
+            if final
+            else os.getenv("ANDAAZ_MODEL", "gemini-3.1-flash-lite")
+        ).strip(),
     )
     return GeminiModel(
         model_id=name,
         client_args=args,
         params={
-            "max_output_tokens": 1024,
+            "max_output_tokens": 8192 if final else 1024,
             "tool_config": {
                 "function_calling_config": {
                     "mode": "ANY",

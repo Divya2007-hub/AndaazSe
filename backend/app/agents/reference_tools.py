@@ -4,7 +4,7 @@ from .direct import DirectOnly
 
 from strands import tool, Agent
 
-from ..database.references import Reference
+from ..database.references import Reference, SQLiteCatalog
 from ..integrations.discovery import feed
 from ..services.final import reconcile
 
@@ -17,6 +17,37 @@ def discover_measurements(dish: str) -> list[str]:
 
 def discover(dish):
     return [Reference.model_validate_json(row) for row in discover_measurements(dish)]
+
+
+def conversation_tool(db, sid, state):
+    from ..services.conversation import recover, speech_records
+
+    records = speech_records(db, sid)
+    if not records:
+        return {}
+
+    result = {}
+    terms = {n for r in SQLiteCatalog(db).all() for n in r.ingredients if " " in n}
+
+    @tool
+    def read_conversation() -> int:
+        """Join all speech clauses in order and associate split measures with ingredients."""
+        result.update(recover(records, state, terms))
+        return len(result["rows"])
+
+    agent = Agent(
+        name="Ingredient Extraction",
+        tools=[read_conversation],
+        model=DirectOnly(),
+        callback_handler=None,
+        load_tools_from_directory=False,
+        record_direct_tool_call=False,
+    )
+    response = agent.tool.read_conversation()
+    if response["status"] != "success":
+        raise ValueError("Unable to reconcile spoken measurements")
+    from .whole_recipe import merge
+    return merge(db, sid, state, result, records)
 
 
 def reconstruction_tool(db, sid, state):
