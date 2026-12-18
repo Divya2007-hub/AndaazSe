@@ -19,12 +19,10 @@ export type Segment = Line & {
     unit?: string;
   };
 };
-export type Frame = { id: string; timestamp: string };
 export function useTranscript(id: string, accept: (state: State) => void) {
   const base = "/sessions/" + id,
     key = "pending:" + id;
   const [lines, set] = useState<Segment[]>([]),
-    [frames, images] = useState<Frame[]>([]),
     [error, fail] = useState(""),
     [done, promptDone] = useState(false);
   const queue = useRef<Line[]>(JSON.parse(localStorage.getItem(key) || "[]"));
@@ -63,14 +61,14 @@ export function useTranscript(id: string, accept: (state: State) => void) {
   function retry() {
     flush().catch(() => fail("Transcript pending. Retrying automatically."));
   }
-  function add(text: string, source: Line["source"], recording?: string) {
+  function add(text: string, source: Line["source"], recording?: string,meta?:{start_seconds?:number;end_seconds?:number}) {
     if (!text.trim()) return;
     queue.current.push({
       id: crypto.randomUUID(),
       timestamp: new Date().toISOString(),
       text: text.trim(),
       source,
-      recording,
+      recording,...meta,
     });
     persist();
     retry();
@@ -78,7 +76,7 @@ export function useTranscript(id: string, accept: (state: State) => void) {
   async function change(row: Segment, edit: boolean) {
     const text = edit
       ? window.prompt(
-          "Correct transcript only. Use Edit additions to change recorded quantities.",
+          "Correct transcript only. Use the pencil by an ingredient to change the amount.",
           row.text,
         )
       : null;
@@ -103,16 +101,12 @@ export function useTranscript(id: string, accept: (state: State) => void) {
       timer = 0;
     async function init() {
       try {
-        const data = await api<{ segments: Segment[]; frames: Frame[] }>(
+        const data = await api<{ segments: Segment[] }>(
           base + "/capture",
         );
         if (left) return;
         set((old) => [
           ...data.segments.filter((x) => !old.some((y) => y.id === x.id)),
-          ...old,
-        ]);
-        images((old) => [
-          ...data.frames.filter((x) => !old.some((y) => y.id === x.id)),
           ...old,
         ]);
         fail("");
@@ -135,8 +129,6 @@ export function useTranscript(id: string, accept: (state: State) => void) {
   return {
     base,
     lines,
-    frames,
-    images,
     error,
     fail,
     done,

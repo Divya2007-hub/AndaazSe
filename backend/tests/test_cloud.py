@@ -1,31 +1,34 @@
 """Isolated SDK doubles only. No live credentials or AWS calls."""
 
 from datetime import datetime, timezone
-from io import BytesIO
 from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
-from botocore.exceptions import ClientError, NoCredentialsError
 from fastapi.testclient import TestClient
-from PIL import Image
 
 from backend.app.agents.cooking import CookingAgent
-from backend.app.api.main import create_app
+from backend.app.api.main import create_workspace as create_app
 from backend.app.integrations.cloud import BUCKET, Cloud, OptIn
 from backend.app.integrations.stream import TranscriptFilter
 from backend.app.models.context import Request
-from backend.app.services.language import Local
 
 
 @pytest.fixture
 def ctx(tmp_path, monkeypatch):
-    monkeypatch.setenv("BEDROCK_PAUSED", "0")
     monkeypatch.setenv("ANDAAZ_PROVIDER", "local")
     app = create_app(tmp_path / "aws.sqlite")
     cloud = app.state.cloud
     stub = Mock()
     monkeypatch.setattr(cloud, "client", lambda name: stub)
+    stub.generate_presigned_url.return_value = (
+        f"https://{BUCKET}.s3.amazonaws.com/sample"
+    )
+    transport = Mock()
+    transport.return_value.__enter__ = Mock(return_value=stub)
+    transport.return_value.__exit__ = Mock(return_value=False)
+    stub.put.return_value.status_code = 200
+    monkeypatch.setattr("httpx.Client", transport)
     with TestClient(app) as c:
         sid = c.post("/sessions").json()["session_id"]
         yield c, cloud, stub, sid, "/sessions/" + sid
@@ -40,18 +43,11 @@ def segment(text="I added 10 g sugar"):
     )
 
 
-def response(text):
-    return dict(
-        output={"message": {"content": [{"text": text}]}},
-        usage={"inputTokens": 30, "outputTokens": 12},
-    )
-
-
 def test_default_local(ctx):
     c, cloud, stub, sid, url = ctx
     assert not any(c.get(url + "/cloud").json()["consent"].values())
     c.post(url + "/segments", json=segment()).raise_for_status()
-    assert "8 local tools" in cloud.info(sid)["services"]["Strands"]
+    assert "9 local tools" in cloud.info(sid)["services"]["Strands"]
     assert not stub.mock_calls
 
 
@@ -63,59 +59,50 @@ def test_tools_bounded(ctx):
     with pytest.raises(RuntimeError, match="Tool limit"):
         agent.run()
     assert agent.calls == ["current_recipe", "similar_recipes"]
-    assert len(agent.agent.tool_names) == 8
+    assert len(agent.agents) == 6 and len(agent.roles) == 9
 
 
-def test_validated_proposal(ctx):
+def test_validated_proposal(ctx, monkeypatch):
     c, cloud, stub, sid, url = ctx
-    data = segment()
-    c.put(url + "/cloud", json={"text": True})
-    state = c.get(url).json()
-    extraction = Local().extract(
-        Request(segment_id=data["id"], text=data["text"], context=state["context"])
+    monkeypatch.setenv("ANDAAZ_PROVIDER", "ollama")
+    monkeypatch.setattr(
+        "backend.app.integrations.reasoning.infer",
+        lambda req, preview, run, consent: (run("instruction"), "Simulated model"),
     )
-    stub.converse.return_value = response(extraction.model_dump_json())
-    result = c.post(url + "/segments", json=data).json()
-    assert result["proposals"][0]["review"] and not c.get(url).json()["ingredients"]
-    assert cloud.info(sid)["usage"]["input_tokens"] == 30
-    assert stub.converse.call_args.kwargs["modelId"] == "amazon.nova-lite-v1:0"
+    out = c.post(url + "/segments", json=segment("I added 10 g sugar")).json()
+    assert out["proposals"][0]["provider"] == "Simulated model"
+    assert c.get(url).json()["ingredients"][0]["quantity"] == "10"
+    assert not stub.mock_calls
 
 
-@pytest.mark.parametrize("failure", ["bad_json", "denied", "credentials"])
-def test_fallback(ctx, failure):
+@pytest.mark.parametrize("failure", [ValueError, PermissionError, TimeoutError])
+def test_fallback(ctx, monkeypatch, failure):
     c, cloud, stub, sid, url = ctx
-    c.put(url + "/cloud", json={"text": True})
-    if failure == "denied":
-        stub.converse.side_effect = ClientError(
-            {
-                "Error": {
-                    "Code": "AccessDeniedException",
-                    "Message": "account verification",
-                }
-            },
-            "Converse",
-        )
-    elif failure == "credentials":
-        stub.converse.side_effect = NoCredentialsError()
-    else:
-        stub.converse.return_value = response('{"events":[{"action":"drop"}]}')
+    monkeypatch.setenv("ANDAAZ_PROVIDER", "ollama")
+    mock = Mock(side_effect=failure)
+    monkeypatch.setattr("backend.app.integrations.reasoning.infer", mock)
     out = c.post(url + "/segments", json=segment()).json()
     assert out["proposals"][0]["provider"] == "Local rules (fallback)"
     assert c.get(url).json()["ingredients"][0]["quantity"] == "10"
-    if failure == "denied":
-        c.post(url + "/segments", json=segment("Stir"))
-        assert cloud.blocked == "Verification pending"
-    assert stub.converse.call_count == 1
+    assert mock.call_count == 1 and not stub.mock_calls
+
+
+def test_remote_requires_consent(ctx, monkeypatch):
+    c, cloud, stub, sid, url = ctx
+    monkeypatch.setenv("ANDAAZ_PROVIDER", "ollama")
+    monkeypatch.setenv("ANDAAZ_OLLAMA_HOST", "https://example.invalid")
+    c.post(url + "/segments", json=segment()).raise_for_status()
+    assert "PermissionError" in cloud.info(sid)["services"]["Strands"]
 
 
 def test_persistent_limits(ctx):
     c, cloud, stub, sid, url = ctx
     cloud.limits["calls"] = 1
-    cloud.reserve(sid, "calls", True)
+    cloud.reserve(sid, "calls")
     with pytest.raises(RuntimeError):
         cloud.reserve(sid, "calls")
-    with pytest.raises(RuntimeError):
-        cloud.reserve(sid, "images", True)
+    with pytest.raises(ValueError):
+        cloud.reserve(sid, "invalid")
     assert Cloud(cloud.path).info(sid)["usage"]["calls"] == 1
 
 
@@ -158,41 +145,28 @@ def test_storage(ctx):
         cloud.upload(sid, key, "stamp", b"bytes")
     cloud.options[sid] = OptIn(storage=True)
     cloud.upload(sid, key, "stamp", b"bytes")
-    assert stub.put_object.call_args.kwargs["Bucket"] == BUCKET
-    stub.get_object.return_value = dict(
-        Body=BytesIO(b"bytes"), ContentType="image/jpeg"
-    )
-    assert cloud.retrieve(sid, key) == b"bytes"
+    assert stub.generate_presigned_url.call_args.kwargs["Params"]["Bucket"] == BUCKET
     assert not cloud.object_key(uuid4(), key)
     cloud.delete(sid, key)
     assert not cloud.object_key(sid, key)
     stub.delete_object.assert_called_once()
 
 
-def test_vision_context(ctx):
+def test_refuse_non_audio(ctx):
     c, cloud, stub, sid, url = ctx
+    assert c.put(url + "/cloud", json={"vision": True}).status_code == 422
     rid = str(uuid4())
-    c.put(url + "/recordings/" + rid, json={"consent": True, "status": "active"})
-    data = segment("carrots daal di")
-    buf = BytesIO()
-    Image.new("RGB", (40, 30)).save(buf, "JPEG")
-    frame = c.post(
-        url + "/frames/" + rid,
-        content=buf.getvalue(),
-        headers={"Content-Type": "image/jpeg"},
-        params={"timestamp": data["timestamp"]},
-    ).json()
-    c.put(url + "/cloud", json={"vision": True})
-    stub.converse.return_value = response(
-        '{"ingredient":"carrots","description":"Two carrots","count":2,"uncertain":false}'
-    )
-    pid = c.post(url + "/segments", json=data).json()["proposals"][0]["id"]
-    obs = cloud.info(sid)["observations"][0]
-    assert (
-        obs["frames"][0]["id"] == frame["id"]
-        and obs["frames"][0]["timestamp"] == frame["timestamp"]
-    )
-    state = c.get(url).json()
-    assert not state["ingredients"]
-    assert state["estimation"]["estimates"][pid]["range"] == ["100", "144"]
-    assert not stub.put_object.called
+    c.put(
+        url + "/recordings/" + rid, json={"status": "active", "consent": True}
+    ).raise_for_status()
+    c.put(url + "/cloud", json={"storage": True}).raise_for_status()
+    path = url + "/recordings/" + rid + "/audio"
+    assert c.post(path, content=b"bad").status_code == 415
+    c.post(
+        path,
+        content=bytes.fromhex("1a45dfa3") + b"test",
+        headers={"Content-Type": "audio/webm"},
+    ).raise_for_status()
+    assert cloud.object_key(sid, rid)
+    c.delete(url + "/recordings/" + rid).raise_for_status()
+    assert not cloud.object_key(sid, rid)

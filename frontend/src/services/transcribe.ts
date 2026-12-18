@@ -17,14 +17,14 @@ export class AmazonSpeech implements Transcriber {
   start(
     language: string,
     partial: (s: string) => void,
-    final: (s: string) => void,
+    final: (s: string,meta?:{start_seconds?:number;end_seconds?:number;confidence?:number}) => void,
     error: (s: string) => void,
   ) {
     this.active = true;
     const failed = (message: string) => {
       partial("");
       this.report("Unavailable");
-      error("Amazon Transcribe · " + message + ". Typed input is available.");
+      error("Amazon Transcribe · " + message + ". Use browser speech fallback if needed.");
       void this.stop(true).then(() => this.report("Unavailable"));
     };
     const connect = () => {
@@ -51,7 +51,7 @@ export class AmazonSpeech implements Transcriber {
           partial("");
           const text = m.text.trim().toLowerCase();
           if (text !== this.last || Date.now() - this.time > 4000) {
-            final(m.text);
+            final(m.text,{start_seconds:m.start_seconds,end_seconds:m.end_seconds,confidence:m.confidence});
             this.last = text;
             this.time = Date.now();
           }

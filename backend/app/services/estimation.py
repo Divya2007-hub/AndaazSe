@@ -4,7 +4,10 @@ import re
 from decimal import Decimal as D
 from statistics import median
 
+from .averages import compare
 from .measures import canonical, normalize, physical
+
+DEMO_PRIOR = False
 
 
 def display(x):
@@ -48,7 +51,8 @@ def rank(refs, dish, names, stages, region="", servings=None):
             dish=50 if match else 0,
             main=24 if r.main in names else 0,
             composition=round(
-                30 * len(overlap) / max(1, len(names | set(r.ingredients)))
+                6 * len(overlap)
+                + 30 * len(overlap) / max(1, len(names | set(r.ingredients)))
             ),
             method=6 if methods.intersection(r.method.split()) else 0,
             region=5 if region and region.casefold() == r.region.casefold() else 0,
@@ -63,8 +67,9 @@ def choose(ranked, names, dish):
     if not ranked:
         return None
     best, r, points = ranked[0]
-    if points["dish"]:
-        return r.dish
+    explicit = next((ref.dish for _, ref, p in ranked if p["dish"]), None)
+    if explicit:
+        return explicit
     if dish and dish.casefold() not in ("halwa", "हलवा"):
         return None
     runner = next((score for score, ref, _ in ranked if ref.dish != r.dish), 0)
@@ -77,51 +82,13 @@ def choose(ranked, names, dish):
 
 
 def targets(group, scale, units):
-    result = {}
     if not group or not scale:
-        return result
+        return {}
     main = group[0][1].main
-    ratios = {}
-    for score, ref, _ in group:
-        if ref.main != main:
-            continue
-        anchor = ref.ingredients[main]
-        base = normalize(main, anchor.quantity, anchor.unit)
-        if not base or base[2] != scale[2] or base[0] != base[1]:
-            continue
-        for name, m in ref.ingredients.items():
-            value = normalize(name, m.quantity, m.unit)
-            if (
-                name == main
-                or not value
-                or value[0] != value[1]
-                or units.get(name, value[2]) != value[2]
-            ):
-                continue
-            ratios.setdefault((name, value[2]), []).append(
-                (value[0] / base[0], D(score) * ref.quality, ref.id)
-            )
-    for (name, unit), values in ratios.items():
-        if len(values) < 2:
-            continue
-        mid, mean, low, high, ids = weighted(values)
-        if len(ids) < 2 or high > low * 4:
-            continue
-        if name in result and result[name]["matches"] >= len(ids):
-            continue
-        result[name] = dict(
-            unit=unit,
-            reference_ids=ids,
-            matches=len(ids),
-            scaling=main,
-            scale=band(*scale[:2]),
-            scale_unit=scale[2],
-            weighted_median=str(mid),
-            weighted_mean=str(mean),
-            target=band(low * scale[0], high * scale[1]),
-            central=display(mid * (scale[0] + scale[1]) / 2),
-        )
-    return result
+    refs = [x[1] for x in group]
+    return compare(refs, {main: D(scale[0])}, {**units, main: scale[2]}, variant=None)[
+        0
+    ]
 
 
 def project(state, refs, settings, profile, unknown):
@@ -173,6 +140,12 @@ def project(state, refs, settings, profile, unknown):
         for p in [*state["lots"], *pending, *unknown, *explicit]
         if p["ingredient"]
     }
+    from .spoken import declared,known_scales,variables
+    directions=declared(state,profile)
+    for direction in directions:
+        edit=settings.get("edits",{}).get(direction["id"])
+        if edit:direction.update(edit,status="CONFIRMED")
+    names.update(r["ingredient"] for r in directions)
     ranked = rank(
         refs,
         ctx["dish"],
@@ -183,6 +156,10 @@ def project(state, refs, settings, profile, unknown):
     )
     dish = choose(ranked, names, ctx["dish"])
     group = [x for x in ranked if x[1].dish == dish]
+    included_ids = {x[1].id for x in group}
+    group.extend(
+        (0, r, {}) for r in refs if r.dish == dish and r.id not in included_ids
+    )
     main = group[0][1].main if group else None
     estimates = {}
     direct = {}
@@ -198,14 +175,28 @@ def project(state, refs, settings, profile, unknown):
             data = row(name)
             for i in (0, 1):
                 data["provisional"][i] += value[i]
-    scale = None
-    if main in ledger and main in units and main not in incompatible:
-        anchor = ledger[main]
-        known = anchor["confirmed"] + anchor["estimated"]
-        lo, hi = anchor["provisional"]
-        if known + lo > 0:
-            scale = (known + lo, known + hi, units[main])
-    recommendations = targets(group, scale, units)
+    confirmed = {
+        k: v["confirmed"]
+        for k, v in ledger.items()
+        if v["confirmed"] > 0 and k not in incompatible
+    }
+    known_scales(directions,confirmed,units,profile)
+    refs_for_dish = [x[1] for x in group]
+    recommendations, issues = compare(
+        refs_for_dish,
+        confirmed,
+        units,
+        settings.get("variant", "standard"),
+        settings.get("method", ""),
+        settings.get("adjustments"),
+    )
+    for n in recommendations:
+        row(n)
+    if DEMO_PRIOR and main in confirmed and main in ledger:
+        for item in recommendations.values():
+            item["scale"] = band(
+                *(confirmed[main] + x for x in ledger[main]["provisional"])
+            )
     for name, data in ledger.items():
         recorded = data["confirmed"] + data["estimated"]
         lo, hi = data["provisional"]
@@ -220,6 +211,11 @@ def project(state, refs, settings, profile, unknown):
             reference=target,
         )
         if target:
+            target["remaining"] = display(max(D(0), D(target["mean"]) - recorded))
+            if target["personal"]:
+                target["personal_remaining"] = display(
+                    max(D(0), D(target["personal"]) - recorded)
+                )
             a, b = map(D, target["target"])
             data["remaining"] = band(
                 max(0, a - recorded - hi), max(0, b - recorded - lo)
@@ -258,6 +254,9 @@ def project(state, refs, settings, profile, unknown):
         if p["id"] in direct and name not in incompatible:
             a, b, unit, source = direct[p["id"]]
             personal = source.startswith("Personal")
+            if personal:
+                size = next(m for m in profile if source.endswith(m["id"]))
+                source = f"Personal calibration · {settings.get('profile')} · {size['quantity']} {size['unit']} per {size['measure']} · {source}"
             estimate.update(
                 range=band(a, b),
                 unit=unit,
@@ -267,7 +266,9 @@ def project(state, refs, settings, profile, unknown):
                 confidence="moderate" if personal else "low",
                 calibration=source.split()[-1] if personal else None,
             )
-        elif target and re.search(r"thod[ai]|little|थोड़", p["phrase"], re.I):
+        elif target and (
+            not DEMO_PRIOR or re.search(r"thod[ai]|little|थोड़", p["phrase"], re.I)
+        ):
             unallocated = [key for key in data["unknown"] if key not in direct]
             a, b = map(D, data["remaining"])
             estimate.update(
@@ -275,7 +276,14 @@ def project(state, refs, settings, profile, unknown):
                 matches=target["matches"],
                 unit=target["unit"],
             )
-            if b > 0 and not any(x["ingredient"] == name for x in explicit):
+            if not DEMO_PRIOR:
+                estimate.update(
+                    reference_mean=target["mean"],
+                    reference_remaining=target["remaining"],
+                    method="Reference totals cannot quantify an unspecified addition. Please measure or keep unknown.",
+                )
+                data["shared_gap"] = data["remaining"]
+            elif b > 0 and not any(x["ingredient"] == name for x in explicit):
                 # Demonstration prior. No event distribution when occurrences overlap.
                 low, high = a * D(".05"), b * D(".15")
                 estimate.update(
@@ -319,6 +327,8 @@ def project(state, refs, settings, profile, unknown):
         estimates[p["id"]] = estimate
     return dict(
         dish=dish,
+        variables=variables(state,directions,estimates,ledger),
+        issues=issues,
         main=main,
         ledger=ledger,
         estimates=estimates,

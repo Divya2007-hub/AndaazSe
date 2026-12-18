@@ -3,6 +3,7 @@ from contextlib import closing
 from uuid import uuid4
 
 from ..services import memory
+from ..agents.reference_tools import reconstruction_tool
 from ..services.engine import reconstruct
 from . import ledger
 
@@ -40,4 +41,6 @@ class Store:
             )
             state["context"] = memory.context(db, sid, state)
             state["estimation"] = ledger.snapshot(db, sid, state, persist)
+            if state["complete"]:
+                state["reconciliation"] = reconstruction_tool(db, sid, state)()
             return state

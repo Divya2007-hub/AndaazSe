@@ -1,14 +1,14 @@
-import { createRoot } from "react-dom/client";
+"use client";
 import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import "@fontsource-variable/fraunces";
 import "@fontsource-variable/fraunces/wght-italic.css";
 import "@fontsource-variable/dm-sans";
-import "./style.css";
+
 import { Layout } from "./components/Layout";
-import Home from "./pages/Home";
-import Studio, { Begin } from "./pages/Studio";
-import { Cookbook, Viewer } from "./pages/Cookbook";
-createRoot(document.getElementById("root")!).render(
+import Home from "./views/Home";
+import Studio, { Begin } from "./views/Studio";
+import { Cookbook, Viewer } from "./views/Cookbook";
+export default function Kitchen(){return (
   <BrowserRouter>
     <Routes>
       <Route element={<Layout />}>
@@ -28,5 +28,6 @@ createRoot(document.getElementById("root")!).render(
         />
       </Route>
     </Routes>
-  </BrowserRouter>,
+  </BrowserRouter>
 );
+}

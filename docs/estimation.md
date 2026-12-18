@@ -1,49 +1,44 @@
-# Phase 5 quantity estimation
+# Phase 7.1 reference measurements
 
-## Reference data and reuse
+The [source index](catalog.md) lists 114 measured subsets representing 103 titles. The 27 Indian records cover 16 dishes. The other 87 come from the JSON Cookbook collection. Raw selection and source terms are in backend/data/references.json. The 30 records in fixtures.json are excluded from retrieval and the Docker build. The illustrative five-reference mean is tested separately. Automated validation checks structure, units and provenance fields. It does not independently authenticate authors or kitchen-test recipes. Some source spellings and units are standardized, including the original Phase 7 subsets. Empty region or method, missing secondary anchors and unspecified cuisine mean no reliable annotation was supplied. The retrieval date identifies dataset ingestion. Original publication dates can differ.
 
-[The JSON catalog](../backend/data/references.json) contains 36 small records covering 15 dishes. Each has an ID, dish, aliases, region, short method tags, servings if known, main scaling ingredient, ingredient map with quantity and unit, source name, nullable URL, provenance, quality weight and notes. The first 30 are two original test variations per dish, labelled fixture and weighted 0.25. These are synthetic inputs for exercising the software. They are not verified family recipes, training data or culinary advice. No outside license applies to these original fixtures. No separate license is granted here.
+## Using the studio
 
-Six published records use selected factual measurements and links. Source authors retain rights in their text and images. This dataset does not redistribute their instructions, photographs or complete articles, or assert that the sites license their content for unrestricted reuse. Published records have a manually assigned weight of 0.85. We did not kitchen-test them. Method tags and aliases are project annotations. Unspecified regional origins are intentional.
+Choose a dish under Quantity ledger, or speak its name. Give a completed measurement such as “मैंने एक किलो गाजर ली है।” An unnamed dish can be inferred from ingredient overlap. Check the identified dish, particularly when it has only one source. For limited evidence tick Search the online cookbook and choose Find measurements. Enter an exact title such as Apple Carrot Soup. If absent, enter your own measurements or keep unknown. In Cooking profile & calibration choose a method or variant when known. Apply a cook and explicitly confirm a sugar or salt preference as a percentage of the reference mean. The adjustment is separate from both the database mean and the cook’s actual additions.
 
-| ID | Source | Scope |
-| --- | --- | --- |
-| gh-au | [Authentic Urban](https://authenticurban.com/index.php/blog/cooking-recipes/gajar-ka-halwa-recipe) | Carrot halwa, metric quantities |
-| gh-f | [Farmah's](https://indiensupermarkt.com/gajar-halwa/) | Carrot halwa, milk reduction, optional khoya omitted |
-| chai-f | [Farmah's](https://indiensupermarkt.com/masala-chai/) | Masala chai, sugar option at low end of stated range |
-| kheer-n | [Nestlé Professional](https://www.nestleprofessional.in/recipes/rice-kheer) | Rice kheer with condensed milk. Condensed milk is distinct from sugar. |
-| kh-m | [MCTC Magazine, p. 57](https://mctconsultancy.com/wp-content/uploads/2025/08/MCTC_Magazine-Design_Digital.pdf#page=57) | Khichdi, rice, moong dal and water |
-| poha-c | [Cookeryonline](https://www.cookeryonline.com/recipes/southern-indian-recipes/poha.html) | Poha with peanuts |
+## Arithmetic
 
-Only these five dishes have published measurements. Other dishes rely entirely on fixtures. Even within these five, some ingredient ratios have only fixture support. Never interpret a target as evidence that a cook used that amount.
+1. Explicit title or alias takes priority. Otherwise rank using anchor, ingredient overlap, method, region and servings. Reject unclear matches. Ranking orders evidence and does not weight calculations.
+2. Retrieve all records for the selected dish. Exclude unverified rows, different variants, conflicting known methods, missing measurements, incompatible units, duplicate URLs and identical normalized ingredient sets. Missing method metadata cannot prove compatibility. If no observed target unit exists, choose the largest comparable dimension group, preferring grams on ties. Show other dimensions as exclusions. Do not convert a spoon of ghee to grams without density evidence.
+3. Use only confirmed measurements for anchors. For each source calculate current anchor divided by source anchor. Multiple anchors use the arithmetic mean of factors if the largest is at most 1.10 times the smallest. This tolerance is a product heuristic. Otherwise exclude the conflicting source and show the reason. Multiply that one factor by the ingredient measurement. A reference contributes once per ingredient.
+4. Use Decimal arithmetic. Sum the scaled values and divide by the included count. Round output to six decimal places. Display population standard deviation, range, median and evidence count separately. No high or low value is removed solely for being unusual. Single-source values are explicitly flagged. Quality scores are heuristic labels.
+5. Subtract recorded confirmed and estimated additions from the mean, bounded at zero. Leave unknown additions unresolved. A changed anchor cannot mutate a prior event. Unspecified small additions receive no automatic amount. Old percentage and weighted statistics functions exist for Phase 5 regression tests only.
+6. The two standard carrot halwa records imply 175 g of sugar per kilogram. The mava version is a separate variant. The five illustrative examples give 210 g per kilogram. Neither figure establishes the amount someone actually added.
 
-## Import
+## Retrieval and privacy
 
-Run from the project root using the same ANDAAZ_DB as the server. Use new IDs, lowercase English ingredient keys, positive quantities, the same units as the examples, and a main key present in the ingredient map. Source URLs are required for published rows. The importer validates the whole array with Pydantic, rejects duplicate IDs in the file and skips existing SQLite IDs. Restarting the API seeds missing built-in IDs. Inspect GET /references in FastAPI docs.
+The initial provider downloads one fixed HTTPS JSON feed, with no caller-controlled URL, credentials, redirects, ambient proxy, search term or transcript. Only allowlisted source hosts are accepted. The app stores parsed measurement fields and attribution. It does not feed recipe articles into a model. The request has a six-second network timeout, ten-second elapsed check between chunks and 600000-byte cap. Cache successful data for a day with five minutes between failed attempts. The API checks for fewer than two local validated variant matches before an explicit online lookup. This is a title lookup in a bounded dataset. Add a reviewed implementation of the Provider protocol for another licensed feed. Do not pass arbitrary links. The account SQLite catalog persists matched records. Session selection is separate from the shared public feed cache. Automatic anchor selection for new recipes uses title words, units and relative ingredient size. Validate the anchor with the cook before relying on it.
+
+## Verification
+
+Run the ordinary tests and smoke test from README. The additional live check uses an isolated temporary database. The browser script requires Microsoft Edge and Playwright installed externally, simulated devices and a mock browser recognizer. It creates a local QA account and temporary PDF. It does not contact AWS.
 
 ```powershell
-.\.venv\Scripts\python.exe -m backend.app.database.references backend\data\references.json
+.\.venv\Scripts\python.exe -m backend.tests.live_reference
+npm.cmd install --prefix "$env:TEMP/andaaz-tests" playwright
+$env:NODE_PATH="$env:TEMP/andaaz-tests/node_modules"
+node frontend/tests/audio-only.cjs
+docker build -t andaazse:phase71 .
 ```
-
-Catalog.all is the storage boundary. A future DynamoDB reader can return the same validated records. QuantityTools exposes retrieve and estimate in Python. There is no provider invocation, cloud storage or agent registration here.
-
-## Retrieval and math
-
-1. Use active contributions and pending ingredient mentions. Match case-folded dish names or aliases (+50), main ingredient (+24), ingredient Jaccard overlap (up to 30), method token overlap (+6), supplied region (+5), and matching servings (+4). These are ranking points, not probabilities. Use the best variant per dish to compare competitors. With no dish name, require a main ingredient and at least seven points of separation. A lone anchor shared across dishes remains uncertain.
-2. Keep one dish and one anchor. For each compatible target unit, divide each normalized ingredient amount by that recipe's normalized anchor. Never merge unlike units or substitute one ingredient for another. Require at least two supporting rows. With at least three, remove ratios farther than the larger of four median absolute deviations or half the median from the median. Suppress targets with more than fourfold spread.
-3. Multiply each similarity score by the record quality. The weighted mean is the sum of weighted ratios divided by total weight. The weighted median is the first sorted ratio reaching half the weight. Scale the median by the midpoint of the anchor interval. Multiply the smallest and largest retained ratios by the lower and upper anchor amounts for an illustrative target envelope. This is not a statistical confidence interval.
-4. Compute a nonnegative reference gap after recorded contributions and provisional physical conversions. Keep plans separate. For a single small addition such as thodi, the demo prior uses 5–15% of the residual, with its midpoint available for explicit acceptance. These percentages are an original product assumption with no empirical validation. The display labels the range low confidence. The midpoint is a convenience, not a precise measurement.
-5. For n unallocated small additions, show a combined range only, from lower gap × (1 − 0.95^n) to upper gap × (1 − 0.85^n). Never add that range to the deterministic total. When phrases are incompatible or the anchor is missing, keep individual amounts unresolved. Other uncalibrated phrases do not get the small-addition rule.
-6. The session ledger groups active lots into confirmed and estimated contributions. The projection also exposes provisional amounts, unmeasured IDs, planned events, reference targets and remaining gaps. Recompute on state retrieval and broadcast. Changed proposals append SQLite history while unchanged reads do not. A revision ID guards acceptance against stale UI submissions. Accepted estimates become ordinary estimated additions. User corrections and undo follow the existing event log. A later change to carrots cannot modify a recorded sugar event.
 
 ## Measurement conventions and evidence
 
 The project uses metric mass and volume and a fixed kitchen convention of 240 ml per cup, 15 ml per tablespoon and 5 ml per teaspoon. Household bowls, unspecified spoons, handfuls and pinches need a calibration. The [King Arthur weight chart](https://www.kingarthurbaking.com/learn/ingredient-weight-chart) supplies cup weights for granulated sugar (198 g), all-purpose flour (120 g) and whole almonds (142 g). Density conversions are approximate and specific to the named form. Packing varies. Other ingredients retain their native dimension. A 1 ml to 1 g fallback is never used.
 
-The [Canadian Nutrient File](https://food-nutrition.canada.ca/cnf-fce/serving-portion?id=2380) gives illustrative edible weights of 50 g and 72 g for small and large raw carrots. Two carrots therefore contribute a provisional 100–144 g, not a universal bound. Other counts remain counts unless calibrated. A visible estimate includes the phrase, method, support, stage context, calibration ID when used and available frame IDs in the API. Images are not analyzed. Confidence is heuristic.
+The [Canadian Nutrient File](https://food-nutrition.canada.ca/cnf-fce/serving-portion?id=2380) gives illustrative edible weights of 50 g and 72 g for small and large raw carrots. Two carrots therefore contribute a provisional 100–144 g, not a universal bound. Other counts remain counts unless calibrated. A visible estimate includes the phrase, method, support, stage context, calibration ID when used. Confidence is heuristic.
 
 ## Review and calibration
 
-Choose a local profile name and explicitly confirm a quantity for an ingredient and measure. Saving the same combination updates its value. Delete size removes the preference. Only sessions explicitly using that profile reuse it. Profiles share the local database and are not authenticated identities. Old decisions and revision evidence remain auditable. No implicit learning takes place.
+Choose a local profile name and explicitly confirm a quantity for an ingredient and measure. Saving the same combination updates its value. Delete size removes the preference. Only sessions explicitly using that profile reuse it. Profiles are private to each account. Old decisions and revision evidence remain auditable. No implicit learning takes place.
 
 Accept estimate records the proposed midpoint with its estimated flag. Enter a different amount to correct it, choosing the estimated flag when appropriate. Keep unknown preserves the phrase without adding a number. Reject addition excludes an event that did not happen. Resolve pending decisions before saving. Cookbook snapshots preserve the ledger and historical evidence, excluding profile settings. The optional explanation checkbox controls display in the viewer. Instructions retain their original event order.

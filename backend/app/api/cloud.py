@@ -23,17 +23,21 @@ def cloud_routes(cloud, read):
         cloud.options[str(sid)] = body
         return cloud.info(sid)
 
-    @router.get("/private/{key}")
-    def media(sid: UUID, key: UUID):
+    @router.post("/private/{key}/link")
+    def link(sid: UUID, key: UUID):
+        from ..integrations.cloud import BUCKET
+
+        obj = cloud.object_key(sid, key)
+        if not obj:
+            raise HTTPException(404, "No stored recording")
         try:
-            return Response(
-                cloud.retrieve(sid, key),
-                media_type="image/jpeg",
-                headers={"Cache-Control": "no-store"},
-            )
-        except Exception as exc:
-            cloud.flag(sid, "S3", reason(exc))
-            raise HTTPException(404, "Cloud copy unavailable") from None
+            return {
+                "url": cloud.s3().generate_presigned_url(
+                    "get_object", Params={"Bucket": BUCKET, "Key": obj}, ExpiresIn=60
+                )
+            }
+        except Exception:
+            raise HTTPException(503, "Media unavailable") from None
 
     @router.websocket("/audio/{rid}")
     async def audio(ws: WebSocket, sid: UUID, rid: UUID, language: str):
@@ -60,7 +64,7 @@ def cloud_routes(cloud, read):
 
         if (
             sid in cloud.active
-            or language not in ("en-IN", "hi-IN", "multi")
+            or language not in ("en-IN", "hi-IN", "gu-IN", "multi")
             or not enabled()
             or read(sid)["complete"]
         ):

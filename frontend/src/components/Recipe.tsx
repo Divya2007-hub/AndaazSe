@@ -1,69 +1,354 @@
-﻿import type { State, Entry } from "../types";
-export function Ingredients({ s }: { s: State }) {
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  BookOpen,
+  Clock3,
+  Users,
+  Info,
+  Pencil,
+  X,
+  ChefHat,
+} from "lucide-react";
+import type { State, Recipe, Entry } from "../types";
+
+export function Dialog({
+  title,
+  close,
+  children,
+}: {
+  title: string;
+  close: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current!;
+    d.showModal();
+    return () => d.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      aria-label={title}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <div className="dialogBody">
+        <div className="dialogTop">
+          <h3>{title}</h3>
+          <button type="button" onClick={close} aria-label="Close">
+            <X />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+export function Cover({ title }: { title: string }) {
+  return /gajar (ka |ki )?halwa|carrot halwa|गाजर का हलवा/i.test(title) ? (
+    <img
+      className="cover"
+      src="/halwa.webp"
+      alt="Gajar ka halwa in a brass bowl, illustrated serving suggestion"
+    />
+  ) : (
+    <div className="cover blankCover" aria-hidden>
+      <img src="/sprig.svg" alt="" />
+      <BookOpen size={55} strokeWidth={1.25} />
+      <img src="/sprig.svg" alt="" />
+    </div>
+  );
+}
+export function Heading({
+  r,
+  children,
+}: {
+  r: Partial<Recipe>;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="recipeHeading">
+      <Cover title={r.title || ""} />
+      <div>
+        <div className="eyebrow">{r.category || "Family recipe"}</div>
+        <h1>{r.title || "Name your recipe"}</h1>
+        {r.family && (
+          <p className="byline">
+            From the kitchen of <em>{r.family}</em>
+          </p>
+        )}
+        <div className="facts">
+          {r.cuisine && <span>{r.cuisine}</span>}
+          {!!r.servings && (
+            <span>
+              <Users size={18} />
+              Serves {r.servings}
+            </span>
+          )}
+          {r.prep_time && <span>Prep · {r.prep_time}</span>}
+          {r.duration && (
+            <span>
+              <Clock3 size={18} />
+              Cook · {r.duration}
+            </span>
+          )}
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+export function amount(q?: string, u?: string) {
+  if (!q) return "";
+  const n = Number(q);
+  if (n >= 1000 && (u === "g" || u === "ml"))
+    return n / 1000 + " " + (u === "g" ? "kg" : "L");
+  return (
+    String(n) +
+    " " +
+    (u || "") +
+    (n !== 1 && ["cup", "bowl", "spoon", "piece", "handful"].includes(u || "")
+      ? "s"
+      : "")
+  );
+}
+export function Ingredients({
+  s,
+  correct,
+  onEdit,
+}: {
+  s: State;
+  correct?: (id: string, data: object) => void;
+  onEdit?: (e: Entry) => void;
+}) {
+  const [pick, choose] = useState<string>(),
+    [info, show] = useState<string>();
+  const v = s.estimation.variables?.find((v) => v.id === pick);
+  const variables = s.estimation.variables || [];
+  const target = info ? s.estimation.ledger[info]?.reference : undefined;
+  function row(
+    key: string,
+    name: string,
+    q?: string,
+    u?: string,
+    suggested = false,
+    phrase = "",
+    edit?: () => void,
+  ) {
+    const ref = s.estimation.ledger[name]?.reference;
+    return (
+      <li key={key}>
+        <span className="ingredientName">{name || "Ingredient"}</span>
+        <div className="measure">
+          {amount(q, u) ||
+            (/to taste|स्वादानुसार|as required/i.test(phrase)
+              ? "Adjust to taste"
+              : "Quantity needed")}
+          {suggested && <span className="suggested">Suggested</span>}
+        </div>
+        {ref && (
+          <button
+            type="button"
+            aria-label={"How we estimated " + name}
+            onClick={() => show(name)}
+          >
+            <Info size={19} />
+          </button>
+        )}
+        {edit && (
+          <button type="button" aria-label={"Edit " + name} onClick={edit}>
+            <Pencil size={17} />
+          </button>
+        )}
+      </li>
+    );
+  }
+  const [group, pickGroup] = useState<string>();
+  const entries = (name: string) =>
+    s.history.filter(
+      (x) =>
+        s.editable.includes(x.id) &&
+        (x.replacement ||
+          x.ingredient ||
+          s.history.find((y) => y.id === x.target)?.ingredient) === name,
+    );
   return (
     <>
       <h3>Ingredients</h3>
-      <ul>
-        {s.ingredients.map((i) => (
-          <li key={i.ingredient}>
-            <strong className="capitalize">{i.ingredient}</strong>
-            <span className={i.estimated ? "estimate" : "tag"}>
-              {i.estimated ? "Estimated" : "Confirmed"}
-            </span>
-            <b>
-              {i.quantity.replace(/(\.\d*?[1-9])0+$|\.0+$/, "$1")} {i.unit}
-            </b>
-          </li>
-        ))}
+      <ul className="ingredientList">
+        {s.ingredients.map((i) => {
+          const edits = entries(i.ingredient);
+          return row(
+            i.ingredient,
+            i.ingredient,
+            i.quantity,
+            i.unit,
+            i.estimated,
+            "",
+            onEdit && edits.length
+              ? () =>
+                  edits.length === 1
+                    ? onEdit(edits[0])
+                    : pickGroup(i.ingredient)
+              : undefined,
+          );
+        })}
+        {variables.map((v) =>
+          row(
+            v.id,
+            v.ingredient,
+            v.quantity,
+            v.unit,
+            !!v.quantity && v.status !== "CONFIRMED",
+            v.original_expression,
+            correct && v.scope === "direction" ? () => choose(v.id) : undefined,
+          ),
+        )}
+        {s.estimation.unknown.map((p) =>
+          row(
+            p.id,
+            p.ingredient || p.phrase,
+            undefined,
+            undefined,
+            false,
+            p.phrase,
+          ),
+        )}
       </ul>
-      {!s.ingredients.length && <p>No ingredients recorded yet.</p>}
+      {!s.ingredients.length &&
+        !variables.length &&
+        !s.estimation.unknown.length && (
+          <p>Ingredients will appear here as you speak.</p>
+        )}
+      {group && onEdit && (
+        <Dialog title={"Edit " + group} close={() => pickGroup(undefined)}>
+          <p>Which addition would you like to change?</p>
+          {entries(group).map((x) => (
+            <button
+              className="line"
+              key={x.id}
+              onClick={() => {
+                pickGroup(undefined);
+                onEdit(x);
+              }}
+            >
+              {x.transcript}
+              <Pencil size={18} />
+            </button>
+          ))}
+        </Dialog>
+      )}
+      {target && (
+        <Dialog title={"About the " + info} close={() => show(undefined)}>
+          <p>
+            For the whole recipe, similar dishes suggest{" "}
+            <b>
+              {target.mean} {s.estimation.ledger[info!].unit}
+            </b>
+            . This is a guide, separate from what you said.
+          </p>
+          <h4>Recipes we used</h4>
+          {target.rows.map((r) => (
+            <p key={r.id}>
+              <a href={r.url} target="_blank" rel="noreferrer">
+                {r.source}
+              </a>{" "}
+              · {r.value} {s.estimation.ledger[info!].unit} for your recipe
+              <br />
+              <small>Original amount · {r.original}</small>
+            </p>
+          ))}
+        </Dialog>
+      )}
+      {v && correct && (
+        <Dialog title="Edit ingredient" close={() => choose(undefined)}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              correct(v.id, {
+                ...Object.fromEntries(new FormData(e.currentTarget)),
+                confirmed: true,
+              });
+              choose(undefined);
+            }}
+          >
+            <p>“{v.original_expression}”</p>
+            <label>
+              Ingredient
+              <input name="ingredient" defaultValue={v.ingredient} required />
+            </label>
+            <label>
+              Amount
+              <input
+                type="number"
+                name="quantity"
+                min=".000001"
+                step="any"
+                defaultValue={v.quantity || ""}
+                required
+              />
+            </label>
+            <label>
+              Unit
+              <select name="unit" defaultValue={v.unit || "g"}>
+                {[
+                  "g",
+                  "kg",
+                  "ml",
+                  "litre",
+                  "piece",
+                  "cup",
+                  "bowl",
+                  "spoon",
+                  "tsp",
+                  "tbsp",
+                  "pinch",
+                  "handful",
+                ].map((u) => (
+                  <option key={u}>{u}</option>
+                ))}
+              </select>
+            </label>
+            <button className="btn">Confirm measurement</button>
+          </form>
+        </Dialog>
+      )}
     </>
   );
 }
 export function Steps({ s }: { s: State }) {
-  return (
+  const lines = s.reconciliation?.method.map((m) => m.text) ?? [
+    ...s.instructions,
+    ...s.cues,
+  ];
+  return lines.length ? (
     <>
-      <h3>Method</h3>
-      {s.instructions.length ? (
-        <ol>
-          {s.instructions.map((t, i) => (
-            <li key={i}>{t}</li>
-          ))}
-        </ol>
-      ) : (
-        <p>No instructions recorded.</p>
-      )}
-      {!!s.cues.length && (
-        <>
-          <h3>Visual cues</h3>
-          {s.cues.map((t, i) => (
-            <p key={i}>{t}</p>
-          ))}
-        </>
-      )}
-    </>
-  );
-}
-export function History({ s, edit }: { s: State; edit?: (e: Entry) => void }) {
-  return (
-    <>
-      <h3>Transcript & evidence</h3>
-      <ul>
-        {s.history.map((e) => (
-          <li key={e.id}>
-            <small>
-              {new Date(e.timestamp).toLocaleTimeString()} · {e.source} ·{" "}
-              {e.action}
-            </small>
-            <span className="flex-1">{e.transcript}</span>
-            {edit && s.editable.includes(e.id) && (
-              <button onClick={() => edit(e)}>Correct</button>
-            )}
-          </li>
+      <h3>How to make it</h3>
+      <ol className="directions">
+        {lines.map((line, i) => (
+          <li key={i}>{line}</li>
         ))}
-      </ul>
-      {!s.history.length && (
-        <p>Manual entries will appear here with timestamps.</p>
+      </ol>
+    </>
+  ) : null;
+}
+export function Notes({ r }: { r: Partial<Recipe> }) {
+  return (
+    <>
+      {r.method_notes && (
+        <p className="whitespace-pre-wrap">{r.method_notes}</p>
+      )}
+      {r.tips && (
+        <aside className="tips">
+          <h3>
+            <ChefHat />
+            Family tips
+          </h3>
+          <p>{r.tips}</p>
+        </aside>
       )}
     </>
   );

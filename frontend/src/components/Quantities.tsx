@@ -9,6 +9,8 @@ type Measure = {
   unit: string;
 };
 type Guess = {
+  reference_mean?: string;
+  reference_remaining?: string;
   id: string;
   phrase: string;
   range?: string[];
@@ -23,17 +25,33 @@ type Guess = {
   created?: string;
   session_version: number;
 };
+type Citation = { id: string; source: string; url: string; reason?: string };
 type Target = {
+  dish: string;
   target: string[];
-  central: string;
-  scale: string[];
-  scaling: string;
-  scale_unit: string;
-  weighted_mean: string;
-  weighted_median: string;
-  reference_ids: string[];
+  mean: string;
+  median: string;
+  deviation: string;
+  confidence: string;
+  remaining: string;
+  personal?: string;
+  personal_remaining?: string;
+  percent: string;
+  found: number;
+  matches: number;
+  excluded: Citation[];
+  rows: (Citation & {
+    original: string;
+    normalized: string;
+    value: string;
+    bases: string[];
+    notes: string;
+    quality: string;
+    license?: string;
+  })[];
 };
 type Row = {
+  history?: string[];
   conversion?: string;
   confirmed: string;
   estimated: string;
@@ -48,9 +66,37 @@ type Row = {
   incompatible?: boolean;
 };
 export type Projection = {
+  variables?: {
+    id: string;
+    ingredient: string;
+    original_expression: string;
+    quantity?: string;
+    unit?: string;
+    status: string;
+    scope: string;
+    confidence: number;
+    explanation: string;
+  }[];
+  main?: string;
+  issues?: Record<string, Citation[]>;
+  profiles?: string[];
+  preferences?: {
+    dish: string;
+    ingredient: string;
+    quantity: string;
+    unit: string;
+    event: string;
+  }[];
   dish?: string;
   profile: Measure[];
-  settings: { profile?: string; region?: string; servings?: number };
+  settings: {
+    variant?: string;
+    method?: string;
+    adjustments?: Record<string, number>;
+    profile?: string;
+    region?: string;
+    servings?: number;
+  };
   ledger: Record<string, Row>;
   estimates: Record<string, Guess>;
   revisions: Record<string, Guess[]>;
@@ -77,7 +123,7 @@ function Sources({ data, ids }: { data: Projection; ids?: string[] }) {
         .map((r) => (
           <li key={r.id}>
             <span>
-              {r.dish} · {r.id}
+              {r.dish}
               <br />
               {r.url ? (
                 <a href={r.url} target="_blank" rel="noreferrer">
@@ -86,13 +132,6 @@ function Sources({ data, ids }: { data: Projection; ids?: string[] }) {
               ) : (
                 "Synthetic test fixture"
               )}
-            </span>
-            <span>
-              Score {r.score} ·{" "}
-              {Object.entries(r.reasons)
-                .filter(([, n]) => n)
-                .map(([key, n]) => key + " " + n)
-                .join(", ")}
             </span>
           </li>
         ))}
@@ -116,19 +155,13 @@ export function Estimate({
     <div className="estimate-note">
       <b>
         {e.range
-          ? "Estimated addition · " + range(e.range) + " " + e.unit
-          : "Unable to estimate reliably"}
+          ? "Suggested · " + range(e.range) + " " + e.unit
+          : "Quantity needed"}
       </b>
-      {!!e.matches &&
-        d.ranked.some(
-          (r) => e.reference_ids.includes(r.id) && r.provenance === "fixture",
-        ) && (
-          <div>Low-confidence demo range · includes synthetic references</div>
-        )}
       <details>
         <summary>Why this estimate?</summary>
         <p>
-          {e.source} · {e.confidence} confidence. {e.method}. {e.matches}{" "}
+          {e.source.replace(/ [a-f0-9-]{36}$/, "")}. {e.method}. {e.matches}{" "}
           supporting references.
         </p>
         {!!e.matches && <Sources data={d} ids={e.reference_ids} />}
@@ -146,14 +179,14 @@ export function Estimate({
               })
             }
           >
-            Accept estimate · {e.quantity} {e.unit}
+            Use suggestion · {e.quantity} {e.unit}
           </button>
         )}
         <button
           type="button"
           onClick={() => resolve(p.id, { keep_unknown: true })}
         >
-          Keep unknown
+          Leave unspecified
         </button>
       </div>
       <small>
@@ -210,47 +243,46 @@ export function Breakdown({
                         : ""}
                 </div>
               )}
-              {explain && r.reference && (
-                <details>
-                  <summary>
-                    Reference target · {range(r.reference.target)} {r.unit}
-                  </summary>
-                  <p>
-                    Scaled from {range(r.reference.scale)}{" "}
-                    {r.reference.scale_unit} {r.reference.scaling}. Median
-                    target {r.reference.central} {r.unit}. Reference gap{" "}
-                    {range(r.remaining)} {r.unit} before unmeasured additions.
-                  </p>
-                  <p>
-                    Weighted ratios · median{" "}
-                    {Number(r.reference.weighted_median).toPrecision(4)}, mean{" "}
-                    {Number(r.reference.weighted_mean).toPrecision(4)}.
-                    Reference targets are not recorded amounts.
-                  </p>
-                  <Sources data={d} ids={r.reference.reference_ids} />
-                </details>
+              {r.history?.length && (
+                <p>
+                  From your confirmed recipes at this scale ·{" "}
+                  {r.history.join(", ")} {r.unit}
+                </p>
               )}
+              {r.reference?.mean && <Comparison t={r.reference} r={r} />}
             </>
           )}
         </div>
       ))}
-      {d.unknown.map((p) => (
-        <p key={p.id}>Quantity unknown · “{p.phrase}”</p>
-      ))}
-      {explain && Object.keys(d.revisions).length > 0 && (
-        <details>
-          <summary>Estimate revision history</summary>
-          {Object.values(d.revisions)
-            .flat()
-            .map((e) => (
-              <p key={e.revision}>
-                #{e.revision} · “{e.phrase}” ·{" "}
-                {e.range ? range(e.range) + " " + e.unit : "Unresolved"} ·{" "}
-                {e.source}. {e.method}.
+      {Object.entries(d.issues || {})
+        .filter(
+          ([name, rows]) =>
+            rows.some((x) => x.reason?.includes("Conflicting")) ||
+            !!d.ledger[name]?.unknown.length,
+        )
+        .map(([name, rows]) => (
+          <details key={name}>
+            <summary>{name} · No reliable estimate</summary>
+            {rows.map((x) => (
+              <p key={x.id}>
+                {x.source} · {x.reason}
               </p>
             ))}
-        </details>
-      )}
+            <small>Check the dish and confirmed measurements.</small>
+          </details>
+        ))}
+      {explain &&
+        d.variables
+          ?.filter((v) => v.status === "INFERRED")
+          .map((v) => (
+            <p key={v.id}>
+              You said “{v.original_expression}”. We suggested {v.quantity}{" "}
+              {v.unit} for {v.ingredient}.
+            </p>
+          ))}
+      {d.unknown.map((p) => (
+        <p key={p.id}>Quantity needed · “{p.phrase}”</p>
+      ))}
     </div>
   );
 }
@@ -261,11 +293,52 @@ export function Calibration({ s, change }: { s: State; change: Change }) {
   if (!d) return null;
   return (
     <article className="paper measurements">
-      <h3>Quantity ledger</h3>
+      <h3>Cooking measurements</h3>
+      {!s.complete && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            change(
+              "/dish",
+              { name: f.get("name"), discover: f.has("discover") },
+              "PUT",
+            );
+          }}
+        >
+          <label>
+            Dish name
+            <input
+              key={s.context.dish}
+              name="name"
+              required
+              maxLength={100}
+              defaultValue={s.context.dish || ""}
+              placeholder="What are you making?"
+            />
+          </label>
+          <label>
+            <input type="checkbox" name="discover" /> Search the online cookbook
+            if local sources are limited
+          </label>
+          <button>Find measurements</button>
+          {s.context.dish && !d.dish && (
+            <p>
+              No compatible source found for {s.context.dish}. Enter
+              measurements or keep them unknown.
+            </p>
+          )}
+          {d.main && !Number(d.ledger[d.main]?.confirmed) && (
+            <small>
+              Confirm a measurement for {d.main} to scale the recipe.
+            </small>
+          )}
+        </form>
+      )}
       <p>
         {d.dish
           ? "Likely dish · " + d.dish
-          : "Dish uncertain · waiting for more evidence"}
+          : "Tell us what you’re making to find similar recipes."}
       </p>
       <Breakdown d={d} />
       {!!d.ranked.length && (
@@ -275,7 +348,7 @@ export function Calibration({ s, change }: { s: State; change: Change }) {
         </details>
       )}
       <details>
-        <summary>Cooking profile & calibration</summary>
+        <summary>My bowls, spoons & preferences</summary>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -291,6 +364,8 @@ export function Calibration({ s, change }: { s: State; change: Change }) {
           <label>
             Profile name
             <input
+              key={d.settings.profile || "none"}
+              list="cooks"
               name="profile"
               maxLength={80}
               defaultValue={d.settings.profile}
@@ -314,11 +389,133 @@ export function Calibration({ s, change }: { s: State; change: Change }) {
               defaultValue={d.settings.servings}
             />
           </label>
+          <datalist id="cooks">
+            {d.profiles?.map((n) => (
+              <option key={n}>{n}</option>
+            ))}
+          </datalist>
+          <label>
+            Recipe variant
+            <select name="variant" defaultValue={d.settings.variant}>
+              {["standard", "mava", "khova", "condensed milk"].map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Cooking method
+            <input
+              name="method"
+              defaultValue={d.settings.method}
+              placeholder="Optional, e.g. steam"
+            />
+          </label>
           <button>Apply profile</button>
         </form>
         {d.settings.profile && (
           <>
-            <p>Measurements for {d.settings.profile} · this device</p>
+            <p>Measurements for {d.settings.profile}</p>
+            <button
+              onClick={() => {
+                const name = prompt("New profile name");
+                if (name) change("/profile", { name }, "PATCH");
+              }}
+            >
+              Rename profile
+            </button>{" "}
+            <button
+              onClick={() => {
+                if (
+                  confirm(
+                    "Delete profile and its measurements across all sessions?",
+                  )
+                )
+                  change("/profile", undefined, "DELETE");
+              }}
+            >
+              Delete profile
+            </button>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget);
+                change(
+                  "/taste",
+                  {
+                    ingredient: f.get("ingredient"),
+                    percent: Number(f.get("percent")),
+                    confirmed: true,
+                  },
+                  "PUT",
+                );
+              }}
+            >
+              <label>
+                Preference ingredient
+                <input
+                  name="ingredient"
+                  required
+                  placeholder="sugar or salt"
+                  maxLength={80}
+                />
+              </label>
+              <label>
+                Percentage of the suggested amount
+                <input
+                  name="percent"
+                  type="number"
+                  required
+                  min="0"
+                  max="300"
+                  defaultValue="100"
+                />
+              </label>
+              <label>
+                <input type="checkbox" required /> Confirm this taste preference
+              </label>
+              <button>Save preference</button>
+              {Object.entries(d.settings.adjustments || {}).map(
+                ([name, pct]) => (
+                  <p key={name}>
+                    {name} · {pct}%
+                  </p>
+                ),
+              )}
+            </form>
+            {d.preferences?.map((m) => (
+              <p key={m.event}>
+                Previously confirmed for {m.dish} · {m.ingredient} {m.quantity}{" "}
+                {m.unit} per addition. For comparison only.
+              </p>
+            ))}
+            {s.history
+              .filter(
+                (e) =>
+                  e.action === "correct" &&
+                  !e.estimated &&
+                  s.lots.some(
+                    (l) => l.id === e.target && l.quantity === e.quantity,
+                  ),
+              )
+              .map((e) => (
+                <button
+                  key={e.id}
+                  onClick={() => {
+                    const dish = prompt(
+                      "Confirm dish to remember this correction for",
+                      d.dish,
+                    );
+                    if (dish)
+                      change(
+                        "/remember",
+                        { dish, event: e.id, confirmed: true },
+                        "POST",
+                      );
+                  }}
+                >
+                  Remember · {e.transcript}
+                </button>
+              ))}
             {d.profile.map((m) => (
               <div className="line" key={m.id}>
                 {m.ingredient} · {m.measure} · {m.quantity} {m.unit}
@@ -393,5 +590,101 @@ export function Calibration({ s, change }: { s: State; change: Change }) {
         )}
       </details>
     </article>
+  );
+}
+
+function Comparison({ t, r }: { t: Target; r: Row }) {
+  return (
+    <div className="estimate-note">
+      <b>
+        Suggested amount for the whole recipe · {t.mean} {r.unit}
+      </b>
+      <p>
+        Based on {t.matches} similar {t.matches === 1 ? "recipe" : "recipes"}
+      </p>
+      <p>
+        Suggested remaining · {t.remaining} {r.unit}
+        {r.unknown.length > 0 ? " before unmeasured additions" : ""}
+      </p>
+      {t.personal && (
+        <p>
+          Personal Andaaz · {t.percent}% → {t.personal} {r.unit} total ·{" "}
+          {t.personal_remaining} {r.unit} left
+        </p>
+      )}
+      <details>
+        <summary>How was this estimated?</summary>
+        <p>
+          {t.dish} · {t.found} found · {t.matches} compared ·{" "}
+          {t.excluded.length} excluded
+        </p>
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ fontSize: 14, textAlign: "left" }}>
+            <thead>
+              <tr>
+                <th>Source and confirmed scale</th>
+                <th>Original</th>
+                <th>Scaled</th>
+              </tr>
+            </thead>
+            <tbody>
+              {t.rows.map((x) => (
+                <tr key={x.id}>
+                  <td>
+                    <a href={x.url} target="_blank" rel="noreferrer">
+                      {x.source} ↗
+                    </a>
+                    <br />
+                    {x.bases.join(" and ")}
+                    <br />
+                    {x.license &&
+                      !x.license.startsWith("https://") &&
+                      x.license}
+                    {x.license?.startsWith("https://") && (
+                      <>
+                        <br />
+                        <a href={x.license} target="_blank" rel="noreferrer">
+                          Source terms
+                        </a>
+                      </>
+                    )}
+                  </td>
+                  <td>
+                    {x.original}
+                    <br />
+                    {x.normalized}
+                    <br />
+                    {x.notes}
+                  </td>
+                  <td>
+                    {x.value} {r.unit}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p>
+          ({t.rows.map((x) => x.value).join(" + ")}) ÷ {t.matches} ≈ {t.mean}{" "}
+          {r.unit}
+        </p>
+        <p>
+          Range {t.target.join("–")} · Median {t.median} · Standard deviation{" "}
+          {t.deviation} {r.unit}
+        </p>
+        {t.excluded.map((x) => (
+          <p key={x.id}>
+            <a href={x.url} rel="noreferrer" target="_blank">
+              {x.source}
+            </a>{" "}
+            · {x.reason}
+          </p>
+        ))}
+        <small>
+          Each source counts once. Compatible anchor ratios are averaged within
+          a source. Recommendations never record additions.
+        </small>
+      </details>
+    </div>
   );
 }

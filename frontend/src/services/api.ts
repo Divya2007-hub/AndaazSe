@@ -8,6 +8,7 @@ export async function api<T>(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
+  if (r.status === 401 && !url.startsWith("/auth/")) window.location.reload();
   if (!r.ok) {
     const reason = (await r.json().catch(() => ({}))).detail;
     throw Error(

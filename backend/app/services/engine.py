@@ -100,6 +100,7 @@ def reconstruct(session_id, events: list[Entry]):
                 quantity=str(v.quantity),
                 unit=v.unit,
                 estimated=v.estimated,
+                status="INFERRED" if v.estimated else "CONFIRMED",
             )
             for k, v in lots.items()
         ],

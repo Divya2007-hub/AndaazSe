@@ -8,14 +8,15 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from backend.app.api.main import create_app
-from backend.app.database.references import SQLiteCatalog
+from backend.app.api.main import create_workspace as create_app
+from backend.app.database.references import SQLiteCatalog, DATA, Reference
 from backend.app.services.estimation import choose, rank, targets, weighted
 from backend.app.services.measures import canonical, normalize
 
 
 @pytest.fixture
 def session(tmp_path, monkeypatch):
+    monkeypatch.setattr("backend.app.services.estimation.DEMO_PRIOR", True)
     monkeypatch.setenv("ANDAAZ_PROVIDER", "local")
     path = tmp_path / "db.sqlite"
     with TestClient(create_app(path)) as client:
@@ -44,8 +45,8 @@ def test_import(tmp_path):
         cat.load()
         cat.load()
         refs = cat.all()
-        assert len(refs) == 36 and len({r.dish for r in refs}) == 15
-        assert len([r for r in refs if r.provenance == "published"]) == 6
+        assert len(refs) >= 100 and len({r.dish for r in refs}) >= 90
+        assert len([r for r in refs if r.provenance == "published"]) == len(refs)
         bad = tmp_path / "bad.json"
         bad.write_text(json.dumps([{"dish": "invalid"}]))
         with pytest.raises(ValidationError):
@@ -87,6 +88,14 @@ def test_retrieval():
         assert guess({"milk"}) is None
         assert guess({"carrots", "milk"}) == "Gajar Ka Halwa"
         assert guess({"xyz"}) is None
+        fixtures = DATA.with_name("fixtures.json")
+        refs = cat.all()
+        cat.load(fixtures)
+        assert len(cat.all()) == len(refs)
+        examples = [
+            Reference.model_validate(row) for row in json.loads(fixtures.read_bytes())
+        ]
+        assert len(examples) == 30
         hit = rank(cat.all(), "carrot halwa", {"carrots"}, ["simmer"], "Punjab", 6)[0]
         assert all(hit[2].values())
         assert not targets([hit], (1, 1, "piece"), {})

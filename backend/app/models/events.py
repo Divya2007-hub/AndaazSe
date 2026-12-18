@@ -10,7 +10,7 @@ class Input(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     id: UUID = Field(default_factory=uuid4)
     transcript: str = Field(min_length=1)
-    source: Literal["manual", "speech", "visual", "system"] = "manual"
+    source: Literal["manual", "speech", "system"] = "manual"
 
 
 class Change(Input):

@@ -11,6 +11,7 @@ from fastapi.encoders import jsonable_encoder
 from ..database.store import Store
 from ..integrations.cloud import Cloud
 from ..models.events import Change, Event, Input
+from .accounts import gateway
 from .capture import capture
 from .cloud import cloud_routes
 from .cookbook import cookbook
@@ -18,7 +19,11 @@ from .estimates import estimates
 
 
 def create_app(path):
-    app = FastAPI(title="Andaaz Se")
+    return gateway(path, create_workspace)
+
+
+def create_workspace(path):
+    app = FastAPI(title="Andaaz Se", docs_url=None, redoc_url=None, openapi_url=None)
     cloud = Cloud(path)
     app.state.cloud = cloud
     store = Store(path)
@@ -39,6 +44,16 @@ def create_app(path):
     @app.get("/health")
     def health():
         return {"status": "ok"}
+
+    @app.get("/sessions")
+    def sessions():
+        from contextlib import closing
+
+        with closing(sqlite3.connect(path)) as db:
+            return [
+                row[0]
+                for row in db.execute("SELECT id FROM sessions ORDER BY rowid DESC")
+            ]
 
     @app.post("/sessions", status_code=201)
     def create():
@@ -89,17 +104,21 @@ def create_app(path):
 
     @app.websocket("/sessions/{sid}/ws")
     async def stream(ws: WebSocket, sid: UUID):
-        await ws.accept()
         try:
             data = read(sid)
         except HTTPException:
             await ws.close(code=1008)
             return
+        await ws.accept()
         sockets[sid].add(ws)
         try:
             await ws.send_json(data)
             while True:
-                await ws.receive_text()
+                message = await ws.receive()
+                if message["type"] == "websocket.disconnect":
+                    break
+                await ws.close(code=1008)
+                break
         except WebSocketDisconnect:
             pass
         finally:
@@ -108,7 +127,7 @@ def create_app(path):
     app.include_router(cloud_routes(cloud, read))
     app.include_router(capture(path, read, broadcast, cloud))
     app.include_router(estimates(path, read, broadcast))
-    app.include_router(cookbook(path, read))
+    app.include_router(cookbook(path, read,cloud))
     return app
 
 

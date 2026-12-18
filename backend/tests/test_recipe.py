@@ -1,7 +1,7 @@
 from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
-from backend.app.api.main import create_app
+from backend.app.api.main import create_workspace as create_app
 
 
 @pytest.fixture
@@ -110,4 +110,4 @@ def test_socket(api):
     c, url, _ = api
     with c.websocket_connect(url+"/ws") as ws:
         assert ws.receive_json()["history"] == []
-        assert send(api, "cue", source="visual") == ws.receive_json()
+        assert send(api, "cue", source="speech") == ws.receive_json()

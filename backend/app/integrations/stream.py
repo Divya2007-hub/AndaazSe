@@ -22,12 +22,18 @@ class TranscriptFilter:
 
 
 async def stream(language, chunks, emit):
-    if language not in ("hi-IN", "en-IN", "multi"):
+    if language not in ("hi-IN", "en-IN", "gu-IN", "multi"):
         raise ValueError("Unsupported language")
     process = await asyncio.create_subprocess_exec(
         shutil.which("node"),
         str(WORKER),
         language,
+        env={
+            k: v
+            for k, v in os.environ.items()
+            if k.upper()
+            not in {"GEMINI_API_KEY", "GOOGLE_API_KEY", "ANDAAZ_OLLAMA_KEY"}
+        },
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL,

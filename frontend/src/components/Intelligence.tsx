@@ -20,17 +20,15 @@ function Card({ p, resolve, s }: { p: Proposal; resolve: Resolve; s: State }) {
         });
       }}
     >
-      <small>
-        {new Date(p.timestamp).toLocaleTimeString()} ·{" "}
-        {p.action === "correct" ? "Suggested correction" : p.action}
-      </small>
       <blockquote>“{p.phrase}”</blockquote>
       <p>
-        {p.summary}
+        {p.action === "correct"
+          ? "Check this correction"
+          : "Does this sound right?"}
         {lot && (
           <>
             {" "}
-            · Currently {lot.ingredient} ? {lot.quantity} {lot.unit}
+            · Currently {lot.ingredient} · {lot.quantity} {lot.unit}
           </>
         )}
       </p>
@@ -39,18 +37,6 @@ function Card({ p, resolve, s }: { p: Proposal; resolve: Resolve; s: State }) {
           <summary>Original transcript</summary>
           {p.original}
         </details>
-      )}
-      {p.evidence.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {p.evidence.map((key) => (
-            <img
-              key={key}
-              width="90"
-              alt="Nearby frame"
-              src={"/api/sessions/" + s.session_id + "/frames/" + key}
-            />
-          ))}
-        </div>
       )}
       {p.action === "replace" && (
         <b>
@@ -111,7 +97,7 @@ function Card({ p, resolve, s }: { p: Proposal; resolve: Resolve; s: State }) {
       <div className="actions">
         <button className="btn">
           <Check />
-          Confirm {p.action}
+          Confirm
         </button>
         <button type="button" onClick={() => resolve(p.id, { dismiss: true })}>
           {s.estimation?.estimates[p.id] ? "Reject addition" : "Dismiss"}
@@ -123,31 +109,17 @@ function Card({ p, resolve, s }: { p: Proposal; resolve: Resolve; s: State }) {
 
 export function Intelligence({ s, resolve }: { s: State; resolve: Resolve }) {
   const c = s.context;
-  const [open, toggle] = useState(true);
+  const [open, toggle] = useState(s.complete);
   if (!c) return null;
-  const count = c.pending.filter((p) =>
-    ["add", "correct", "plan", "replace"].includes(p.action),
-  ).length;
+  if (!c.pending.length) return null;
   return (
     <article className="paper intelligence">
-      <div className="eyebrow">{c.provider}</div>
-      <h3>{c.dish || "Recipe context"}</h3>
-      <p aria-live="polite">
-        {count} unresolved {count === 1 ? "quantity" : "quantities"} ·{" "}
-        {c.pending.length} to review
-      </p>
-      {c.pending.length > 0 && (
-        <>
-          <button aria-expanded={open} onClick={() => toggle(!open)}>
-            <NotebookPen size={18} />
-            {open ? "Hide" : "Show"} suggestions
-          </button>
-          {open &&
-            c.pending.map((p) => (
-              <Card key={p.id} p={p} s={s} resolve={resolve} />
-            ))}
-        </>
-      )}
+      <button aria-expanded={open} onClick={() => toggle(!open)}>
+        <NotebookPen size={20} />
+        {open ? "Hide questions" : "Check a few details"} ({c.pending.length})
+      </button>
+      {open &&
+        c.pending.map((p) => <Card key={p.id} p={p} s={s} resolve={resolve} />)}
     </article>
   );
 }

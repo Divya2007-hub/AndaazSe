@@ -37,27 +37,31 @@ NAMES = {
     "pepper": "pepper कालीमिर्च",
     "mustard seeds": "rai सरसों mustard",
     "gram flour": "besan बेसन",
+    "toor dal": "toor arhar अरहर तूर",
     "peas": "peas matar",
     "fenugreek": "methi fenugreek",
     "cream": "cream malai",
     "semolina": "suji sooji semolina सूजी",
 }
 FOOD = {word: key for key, words in NAMES.items() for word in words.split()}
+FOOD.update({"ગાજર":"carrots","ઘી":"ghee","ખાંડ":"sugar","દૂધ":"milk","મીઠું":"salt","પાણી":"water","ચોખા":"rice","તેલ":"oil","બેસન":"gram flour"})
 NUM = {
     word: key
     for key, words in GROUPS.items()
     if key not in NAMES
     for word in words.split()
 }
-DISH = r"सूजी हलवा|दाल तड़का|पनीर बटर मसाला|उपमा|पुलाव|पकोड़ा|मेथी पराठा|सब्जी का सूप|suji halwa|sooji halwa|dal tadka|paneer butter masala|upma|pulao|pakora|methi paratha|vegetable soup|carrot halwa|rice kheer|gajar ka halwa|masala chai|moong dal halwa|aloo paratha|khichdi|poha|kheer|halwa|गाजर का हलवा|मसाला चाय|मूंग दाल हलवा|आलू पराठा|खिचड़ी|पोहा|खीर|हलवा"
+NUM.update({"तीस": "30", "thirty": "30", "tees": "30"})
+NUM.update({"એક":"1","બે":"2","ત્રણ":"3","અડધું":"0.5","કિલો":"kg","ગ્રામ":"g","લિટર":"litre","સો":"100"})
+DISH = r"ગાજરનો હલવો|besan ladoo|khaman dhokla|dhokla|ढोकला|सूजी हलवा|दाल तड़का|पनीर बटर मसाला|उपमा|पुलाव|पकोड़ा|मेथी पराठा|सब्जी का सूप|suji halwa|sooji halwa|dal tadka|paneer butter masala|upma|pulao|pakora|methi paratha|vegetable soup|carrot halwa|rice kheer|gajar ka halwa|masala chai|moong dal halwa|aloo paratha|khichdi|poha|kheer|halwa|गाजर का हलवा|मसाला चाय|मूंग दाल हलवा|आलू पराठा|खिचड़ी|पोहा|खीर|हलवा"
 MEASURE = re.compile(
     r"(?<!\S)(\d{1,8}(?:\.\d{1,6})?)( 100)?\s*(kg|g|ml|litre|tsp|tbsp)(?!\S)"
 )
-UNCLEAR = r"bowl|cup|katori|thod[ai]|mutthi|chutki|katora|chamach|swad|swaad|andaaz|andaz|handful|pinch|some|little|spoon|थोड़|चुटकी|कटोर|मुट्ठी|चम्मच|स्वाद|अंदाज"
+UNCLEAR = r"zara sa|itna sa|andaz se|zarurat|થોડ|અંદાજ|ચમચી|વાટકી|as required|to taste|जरूरत|ज़रूरत|bowl|cup|katori|thod[ai]|mutthi|chutki|katora|chamach|swad|swaad|andaaz|andaz|handful|pinch|some|little|spoon|थोड़|चुटकी|कटोर|मुट्ठी|चम्मच|स्वाद|अंदाज"
 CHANGE = r"^(?:no\b|nahi|nahin|actually|correct|instead|नहीं|सुधार)"
 STEP = r"\b(?:chop|grate|roast|mix|stir|boil|simmer|cook|fry|bhuno|bhun|ubaal|ubalo|kaat|milao|hilao|kas|pakao|knead|saute|grating|chopped|grated|roasted|stirred|mixed|boiled|simmered|chopping|stirring|mixing|boiling|simmering|roasting)\b|भून|उबाल|मिला|काट|कद्दूकस|चलाओ|पकाओ|jab tak|jab ghee|until |होने तक|जब "
-OBS = r"sookh gaya|sukh gaya|सूख गया|alag ho gaya|अलग हो गया|has thickened|is golden|taiyar hai|तैयार है|is ready"
-ACTUAL = r"^(?:i |we )?(?:added|put in)\b|(?:daal|dal) (?:di|diya|diye)(?: hai)?$|डाल (?:दी|दिया|दिए)(?: है)?$| added$"
+OBS = r"smells?|aroma|fragrant|consistency|silky|glossy|turns? golden|looks? (?:thick|dark|dry|ready)|softened|गाढ़ा|महक|खुशबू|सुनहरा|नरम है|sookh gaya|sukh gaya|सूख गया|alag ho gaya|अलग हो गया|has thickened|is golden|taiyar hai|तैयार है|is ready"
+ACTUAL = r"ઉમેર્યું|ઉમેરી|નાખ્યું|નાખી|ली है$|लिया है$|^(?:i |we )?(?:added|put in)\b|(?:daal|dal) (?:di|diya|diye)(?: hai)?$|डाल (?:दी|दिया|दिए)(?: है)?$| added$"
 PLAN = r"will add|going to add|baad mein|later|daalenge|dalenge|daalna hai|डालेंगे|बाद में|डालना है"
 NEGATIVE = r"\b(?:mat|not|never|don't|dont|nahi|nahin|without)\b|नहीं|मत |अभी नहीं"
 
@@ -71,6 +75,7 @@ def clean(text):
 
 def foods(text):
     text = re.sub(r"(moong|mung|मूंग|मूँग) (dal|daal|दाल)", r"\1", text)
+    text = re.sub(r"(toor|arhar|अरहर|तूर) (dal|daal|दाल)", r"\1", text)
     return list(
         dict.fromkeys(FOOD[w] for w in text.split() if w in FOOD and w != "daal")
     )
@@ -91,11 +96,26 @@ class Local:
         full = clean(req.text)
         dish = re.search(r"(?<!\S)(" + DISH + r")(?!\S)", full)
         dish = dish[0] if dish and not amount(full)[0] else None
+        title = re.fullmatch(
+            r"(?:(?:today )?(?:i am|we are|i.m|we.re) making |aaj bana rahe hain |dish[: ]+)([\w &’-]{2,90})",
+            full,
+        )
+        if title and not amount(full)[0]:
+            dish = title[1]
+        if not dish and not amount(full)[0]:
+            dish = next(
+                (
+                    d
+                    for d in req.context.get("catalog_titles", [])
+                    if d.casefold() == full
+                ),
+                None,
+            )
         if (
-            re.search(r"thod[ai] aur |थोड़[ीा] और ", full)
+            not re.search(r"[।.!]\s+\S",full) and (re.search(r"thod[ai] aur |थोड़[ीा] और ", full)
             or re.search(CHANGE, full)
             or re.search(NEGATIVE, full)
-            and not re.search(ACTUAL, full)
+            and not re.search(ACTUAL, full))
         ):
             parts = [req.text]
         else:
@@ -120,6 +140,15 @@ class Local:
         text = clean(part)
         ctx = req.context
         names = foods(text.replace(",", " "))
+        for ingredient in sorted(
+            ctx.get("catalog_ingredients", []), key=len, reverse=True
+        ):
+            if (
+                re.search(r"(?<!\S)" + re.escape(ingredient) + r"(?!\S)", text)
+                and not names
+            ):
+                names = [ingredient]
+                break
         name = names[0] if len(names) == 1 else None
         ids = [req.segment_id]
         q, unit = amount(text)
@@ -212,6 +241,10 @@ class Local:
                 quantity=q,
                 unit=unit,
             )
+        if re.search(r"jab tak|ho jaye tab|pakne dena|bhun lo|bhun lena|ધીમ|શેક|રાંધ|ઉકાળ|રંગ|સુધી|મિનિટ",text) and not re.search(r"mat |do not|નહીં",text):
+            return make("instruction","Spoken cooking cue",ingredient=names[-1] if names else None)
+        if re.search(r"(katori|katora|chamach|chammach|bowl|spoon|कटोरी|चम्मच|વાટકી|ચમચી).*(?: lo|daalenge|daalo|ડાલ|નાખો| લો)$|daal dena|daalna$|उबालना|ઉમેરો",text) and not re.search(NEGATIVE,text):
+            return make("instruction","Spoken direction",ingredient=names[-1] if names else None)
         if re.search(NEGATIVE, text):
             return make("negative", "No ingredient added", ingredient=name)
         if "?" not in part and (
@@ -252,6 +285,13 @@ class Local:
             text,
         ):
             return make("ignore", "Not a recipe step")
+        if re.search(
+            r"हो जाए|हो जाये|डाल दो|पकाना|मिनट|सेकंड|घंटे|low flame|medium heat|high heat|seconds?\b|hours?\b|धीमी आंच|धीमी आँच|खुशबू|सुगंध|रंग |आंच|minutes?\b|until fragrant|low heat|when .*add|to taste|as required|स्वाद अनुसार|जरूरत के हिसाब",
+            text,
+        ) and not re.search(ACTUAL, text):
+            return make(
+                "instruction", "Spoken technique or future direction", ingredient=name
+            )
         if re.search(STEP, text) and not re.search(ACTUAL, text):
             if not names and not re.search(
                 r"^(?:now |then |please )?(?:" + STEP + r")|until |golden|hone tak",

@@ -41,8 +41,9 @@ try {
     if (!event.TranscriptEvent) throw Error("Stream event");
     for (const r of event.TranscriptEvent.Transcript?.Results || []) {
       const text = r.Alternatives?.[0]?.Transcript?.trim();
+      const scores=(r.Alternatives?.[0]?.Items||[]).map(i=>i.Confidence).filter(Number.isFinite);
       if (text)
-        send({ type: r.IsPartial ? "partial" : "final", id: r.ResultId, text });
+        send({ type: r.IsPartial ? "partial" : "final", id: r.ResultId, text,start_seconds:r.StartTime,end_seconds:r.EndTime,confidence:scores.length?scores.reduce((a,b)=>a+b,0)/scores.length:undefined });
     }
   }
   send({ type: "ended" });

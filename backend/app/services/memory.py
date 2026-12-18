@@ -107,9 +107,7 @@ def context(db, sid, state):
                 focus = latest.ingredient
     for x in state["lots"]:
         names[x["ingredient"]] = True
-    existing = {x[0] for x in db.execute("SELECT id FROM frames WHERE session=?", key)}
-    for item in pending + stages:
-        item["evidence"] = [k for k in item["evidence"] if k in existing]
+    for item in pending+stages:item["evidence"]=[]
     return dict(
         step_evidence=stages,
         dish=dish[0] if dish else None,
@@ -125,12 +123,7 @@ def context(db, sid, state):
             -8:
         ],
         corrections=[str(e.id) for e in state["history"] if e.action == "correct"][-8:],
-        evidence=[
-            r[0]
-            for r in db.execute(
-                "SELECT id FROM frames WHERE session=? ORDER BY rowid DESC LIMIT 6", key
-            )
-        ],
+        evidence=[],
         lots=state["lots"],
         plans=[
             dict(

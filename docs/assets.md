@@ -4,3 +4,5 @@
 - mark.svg (mortar and pestle), sprig.svg and grain.svg are original project artwork.
 - Fraunces and DM Sans are locally bundled via Fontsource variable packages under SIL OFL. See each package LICENSE.
 - Lucide React icons are bundled locally under the package ISC and MIT licenses.
+
+- frontend/public/halwa.webp — AI-generated illustration of Gajar ka Halwa created for Andaaz Se. It represents a serving suggestion, independent of the recorded ingredients.

@@ -1,0 +1,2 @@
+self.addEventListener("install",event=>event.waitUntil(caches.open("kitchen-static-v1").then(c=>c.addAll(["/mark.svg","/grain.svg","/feast.jpg"]))))
+self.addEventListener("fetch",event=>{const u=new URL(event.request.url);if(u.origin===self.location.origin&&["/mark.svg","/grain.svg","/feast.jpg"].includes(u.pathname))event.respondWith(caches.match(event.request).then(r=>r||fetch(event.request)))})

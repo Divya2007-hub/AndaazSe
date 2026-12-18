@@ -29,6 +29,10 @@ export type Proposal = {
   segment_ids: string[];
 };
 export type State = {
+  reconciliation?: {
+    method: { id: string; text: string; kind: string }[];
+    timeline: import("./components/Timeline").Evidence[];
+  };
   estimation: import("./components/Quantities").Projection;
   lots: (Item & { id: string })[];
   context: {
@@ -50,10 +54,14 @@ export type State = {
   cues: string[];
 };
 export type Recipe = State & {
+  servings?: number;
   explanations?: boolean;
-  title: string;
+  cuisine?:string;prep_time?:string;title: string;
   category: string;
   family: string;
   tips: string;
+  duration?: string;
+  preparation?: string;
+  method_notes?: string;
   favorite: boolean;
 };

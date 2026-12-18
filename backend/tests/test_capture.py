@@ -4,9 +4,9 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
 
-from backend.app.api.main import create_app
+
+from backend.app.api.main import create_workspace as create_app
 from backend.app.services.parser import parse
 
 
@@ -75,23 +75,12 @@ def test_sequence(tmp_path):
         assert len(rows) == 10 and rows[-2]["text"] != rows[-2]["original"]
 
 
-def test_frames(tmp_path):
-    with TestClient(create_app(tmp_path/"cam.sqlite")) as c:
+def test_microphone_consent(tmp_path):
+    with TestClient(create_app(tmp_path/"audio.sqlite")) as c:
         url = "/sessions/"+c.post("/sessions").json()["session_id"]
         rid = str(uuid4())
         rec = url+"/recordings/"+rid
-        assert c.put(rec, json=dict(status="active", consent=False)).status_code == 422
-        c.put(rec, json=dict(status="active", consent=True))
-        def post(buf):
-            return c.post(url+"/frames/"+rid, content=buf, headers={"Content-Type":"image/jpeg"},
-                          params={"timestamp":datetime.now(timezone.utc).isoformat()})
-        assert post(b"bad").status_code == 415
-        assert post(bytes(200001)).status_code == 413
-        buf = BytesIO()
-        Image.new("RGB", (80, 60)).save(buf, "JPEG")
-        image = url+"/frames/"+post(buf.getvalue()).json()["id"]
-        assert c.get(image).headers["content-type"] == "image/jpeg"
-        c.delete(image)
-        assert c.get(image).status_code == 404
-        c.put(rec, json=dict(status="finished", consent=True))
-        assert post(buf.getvalue()).status_code == 409
+        assert c.put(rec,json=dict(status="active",consent=False)).status_code==422
+        c.put(rec,json=dict(status="active",consent=True)).raise_for_status()
+        assert c.post(rec+"/audio",content=b"bad").status_code==403
+        assert c.post(url+"/frames/"+rid).status_code==404

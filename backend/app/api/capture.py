@@ -7,7 +7,7 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from PIL import Image
+
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from ..integrations.cloud import reason
@@ -25,9 +25,13 @@ class Segment(Text):
     timestamp: AwareDatetime
     source: Literal["speech", "typed"]
     recording: UUID | None = None
+    start_seconds:float|None=Field(None,ge=0,le=3600)
+    end_seconds:float|None=Field(None,ge=0,le=3600)
+    confidence:float|None=Field(None,ge=0,le=1)
 
 
 class Recording(BaseModel):
+    language:Literal['hi-IN','en-IN','gu-IN','multi']='hi-IN'
     consent: Literal[True]
     status: Literal["active", "paused", "finished"]
 
@@ -55,6 +59,8 @@ def capture(path, read, broadcast, cloud):
     with db_for(None) as db:
         initialize(db)
         db.executescript("""
+        CREATE TABLE IF NOT EXISTS segment_details(id TEXT PRIMARY KEY,language TEXT,start_seconds REAL,end_seconds REAL,confidence REAL,normalized TEXT);
+        CREATE TABLE IF NOT EXISTS recording_language(recording TEXT PRIMARY KEY,language TEXT);
         CREATE TABLE IF NOT EXISTS recordings(
           session TEXT, id TEXT PRIMARY KEY, status TEXT, started TEXT DEFAULT CURRENT_TIMESTAMP,
           updated TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -62,9 +68,6 @@ def capture(path, read, broadcast, cloud):
           session TEXT, id TEXT PRIMARY KEY, recording TEXT, timestamp TEXT,
           source TEXT, original TEXT, text TEXT, processed INTEGER DEFAULT 0);
         CREATE INDEX IF NOT EXISTS transcript ON segments(session);
-        CREATE TABLE IF NOT EXISTS frames(
-          session TEXT, id TEXT PRIMARY KEY, recording TEXT, timestamp TEXT, jpeg BLOB);
-        CREATE INDEX IF NOT EXISTS evidence ON frames(session);
         """)
 
     def check_recording(db, sid, rid, active=False):
@@ -92,6 +95,7 @@ def capture(path, read, broadcast, cloud):
                     )
                 except sqlite3.IntegrityError:
                     raise HTTPException(409, "Recording closed")
+            db.execute("INSERT OR IGNORE INTO recording_language VALUES(?,?)",(str(rid),body.language))
         return body
 
     install(router, db_for, read, broadcast, check_recording, Segment, Text, cloud)
@@ -110,99 +114,51 @@ def capture(path, read, broadcast, cloud):
 
             segments = rows("SELECT * FROM segments")
             segments = [present(db, r) for r in segments]
+            for item in segments:
+                details=db.execute("SELECT * FROM segment_details WHERE id=?",(item["id"],)).fetchone()
+                if details:item.update(dict(details))
             return dict(
                 segments=segments,
-                frames=rows("SELECT id,timestamp,recording FROM frames"),
                 recordings=rows("SELECT * FROM recordings"),
             )
 
-    @router.post("/frames/{rid}")
-    async def upload(sid: UUID, rid: UUID, timestamp: AwareDatetime, request: Request):
-        if request.headers.get("content-type") != "image/jpeg":
-            raise HTTPException(415, "JPEG required")
-        buf = bytearray()
-        async for chunk in request.stream():
-            if len(buf) + len(chunk) > 200000:
-                raise HTTPException(413, "Frame too large")
-            buf.extend(chunk)
-        out = BytesIO()
-        try:
-            with Image.open(BytesIO(buf), formats=["JPEG"]) as img:
-                if max(img.size) > 800:
-                    raise HTTPException(413, "Maximum dimension is 800 pixels")
-                img.convert("RGB").save(out, "JPEG", quality=70)
-        except (OSError, ValueError, Image.DecompressionBombError):
-            raise HTTPException(415, "Invalid JPEG")
-        key = str(uuid4())
+    @router.post("/recordings/{rid}/audio")
+    async def upload(sid:UUID,rid:UUID,request:Request):
         with db_for(sid) as db:
-            db.execute("BEGIN IMMEDIATE")
-            check_recording(db, sid, rid, True)
-            count = db.execute(
-                "SELECT count(*),sum(session=?) FROM frames", (str(sid),)
-            ).fetchone()
-            if count[0] >= 1000 or (count[1] or 0) >= 100 or out.tell() > 200000:
-                raise HTTPException(413, "Frame storage limit reached")
+            check_recording(db,sid,rid)
+        if not cloud.consent(sid).storage:raise HTTPException(403,"Storage consent required")
+        kind=request.headers.get("content-type","").split(";")[0]
+        data=await request.body()
+        if not ((kind=="audio/webm" and data.startswith(bytes.fromhex("1a45dfa3"))) or (kind=="audio/ogg" and data.startswith(b"OggS")) or (kind=="audio/mp4" and data[4:8]==b"ftyp")):
+            raise HTTPException(415,"Unsupported audio format")
+        if str(rid) in cloud.uploading:raise HTTPException(409,"Upload already running")
+        cloud.uploading.add(str(rid))
+        try:
+            await asyncio.to_thread(cloud.upload,sid,rid,kind,data)
+        except Exception:
+            raise HTTPException(503,"Private upload failed. Retry before leaving.") from None
+        finally:cloud.uploading.discard(str(rid))
+        return {"saved":True}
+
+    @router.delete("/recordings/{rid}")
+    async def erase(sid: UUID, rid: UUID):
+        with db_for(sid) as db:
+            check_recording(db, sid, rid)
+            args = (str(sid), str(rid))
             db.execute(
-                "INSERT INTO frames VALUES(?,?,?,?,?)",
-                (str(sid), key, str(rid), timestamp.isoformat(), out.getvalue()),
+                "UPDATE recordings SET status='finished' WHERE session=? AND id=?", args
             )
-            # Canvas encoding can finish after extraction. Attach the late evidence by capture time.
-            nearby = db.execute(
-                """SELECT r.id,r.data FROM reasoning r
-                JOIN segments s ON s.id=r.segment WHERE r.session=?
-                AND abs(julianday(s.timestamp)-julianday(?))*86400 <= 15""",
-                (str(sid), timestamp.isoformat()),
-            ).fetchall()
-            for pid, payload in nearby:
-                item = json.loads(payload)
-                item["evidence"] = (item["evidence"] + [key])[-6:]
-                db.execute(
-                    "UPDATE reasoning SET data=? WHERE id=?", (json.dumps(item), pid)
-                )
-        if cloud.consent(sid).storage:
-            cloud.uploading.add(key)
-            try:
-                await asyncio.to_thread(
-                    cloud.upload, sid, key, timestamp.isoformat(), out.getvalue()
-                )
-            except Exception as exc:
-                cloud.flag(sid, "S3", reason(exc))
-            finally:
-                cloud.uploading.discard(key)
-        if nearby:
-            await broadcast(sid, read(sid))
-        return dict(id=key, timestamp=timestamp.isoformat())
-
-    @router.get("/frames/{key}")
-    def image(sid: UUID, key: UUID):
+        if str(rid) in cloud.uploading:raise HTTPException(409,"Upload in progress")
+        try:await asyncio.to_thread(cloud.delete,sid,rid)
+        except Exception:raise HTTPException(503,"Cloud deletion failed. Retry.") from None
         with db_for(sid) as db:
-            row = db.execute(
-                "SELECT jpeg FROM frames WHERE session=? AND id=?", (str(sid), str(key))
-            ).fetchone()
-            if not row:
-                raise HTTPException(404, "Frame missing")
-            return Response(
-                row[0], media_type="image/jpeg", headers={"Cache-Control": "no-store"}
+            db.execute(
+                "UPDATE segments SET recording=NULL WHERE session=? AND recording=?",
+                args,
             )
-
-    @router.delete("/frames/{key}")
-    async def delete(sid: UUID, key: UUID):
-        if str(key) in cloud.uploading:
-            raise HTTPException(409, "Upload in progress. Retry deletion shortly.")
-        try:
-            await asyncio.to_thread(cloud.delete, sid, key)
-        except Exception as exc:
-            cloud.flag(sid, "S3", reason(exc))
-            raise HTTPException(
-                503, "Cloud deletion failed. Local frame retained for retry."
-            ) from None
-        with db_for(sid) as db:
-            result = {
-                "deleted": db.execute(
-                    "DELETE FROM frames WHERE session=? AND id=?", (str(sid), str(key))
-                ).rowcount
-            }
-        await broadcast(sid, read(sid))
-        return result
+            db.execute("DELETE FROM recording_language WHERE recording=?",(str(rid),))
+            db.execute("DELETE FROM recordings WHERE session=? AND id=?", args)
+        await broadcast(sid,read(sid))
+        return {"deleted": True}
 
     return router

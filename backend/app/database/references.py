@@ -1,5 +1,6 @@
 """Validated local reference catalog. Run as a module to import another JSON array."""
 
+from functools import lru_cache
 import os
 import sqlite3
 import sys
@@ -44,7 +45,22 @@ class Reference(BaseModel):
     url: HttpUrl | None
     provenance: Literal["published", "fixture"]
     quality: Decimal = Field(gt=0, le=1)
+    preparation_steps:list[str]=Field(default_factory=list)
+    duration_minutes:int|None=Field(default=None,gt=0)
+    cooking_cues:list[str]=Field(default_factory=list)
     notes: str
+    cuisine: str = "Indian"
+    variant: str = "standard"
+    secondary: list[str] = Field(default_factory=list)
+    original: dict[str, str] = Field(default_factory=dict)
+    normalized: dict = Field(default_factory=dict)
+    retrieved: str = "unknown"
+    license: str = "Factual measurement subset only"
+    validation: Literal["validated", "unverified"] = "unverified"
+    assumptions: str = (
+        "240 ml cup, 15 ml tbsp, 5 ml tsp. Density conversions only where documented."
+    )
+    method_group: str = "unspecified"
 
     @model_validator(mode="after")
     def validate_reference(self):
@@ -59,14 +75,21 @@ class Catalog(Protocol):
     def all(self) -> list[Reference]: ...
 
 
+@lru_cache(maxsize=2048)
+def validated(payload):
+    return Reference.model_validate_json(payload)
+
+
 class SQLiteCatalog:
     def __init__(self, db):
         self.db = db
 
     def all(self):
         return [
-            Reference.model_validate_json(r[0])
-            for r in self.db.execute("SELECT data FROM reference_recipes ORDER BY id")
+            validated(r[0])
+            for r in self.db.execute(
+                "SELECT data FROM reference_recipes WHERE json_extract(data,'$.provenance')='published' ORDER BY id"
+            )
         ]
 
     def load(self, path=DATA):
@@ -77,7 +100,7 @@ class SQLiteCatalog:
             "CREATE TABLE IF NOT EXISTS reference_recipes(id TEXT PRIMARY KEY,data TEXT)"
         )
         self.db.executemany(
-            "INSERT OR IGNORE INTO reference_recipes VALUES(?,?)",
+            "INSERT INTO reference_recipes VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data WHERE data!=excluded.data",
             [(r.id, r.model_dump_json()) for r in rows],
         )
 

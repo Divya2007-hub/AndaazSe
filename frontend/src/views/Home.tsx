@@ -27,15 +27,11 @@ export default function Home() {
               Preserving Generations of Taste
             </div>
             <h1>
-              Some recipes are
-              <br />
-              never written down.
-              <br />
-              <em>Until now.</em>
+              Recipes aren't measured. <em>They're remembered.</em>
             </h1>
             <p>
-              Turn a handful of this, a pinch of that, and the little details
-              only your family knows into a recipe you can pass down.
+              Preserve your grandmother's cooking wisdom. Turn her natural
+              cooking instructions into recipes anyone can follow.
             </p>
             <div className="actions">
               <Start />
@@ -55,7 +51,7 @@ export default function Home() {
             [
               ChefHat,
               "Cook your way",
-              "Enter ingredients and instructions as you go. Keep the extra spoonfuls and changes of heart.",
+              "Speak naturally as you cook. Keep the extra spoonfuls and changes of heart.",
             ],
             [
               NotebookPen,
@@ -76,10 +72,26 @@ export default function Home() {
           ))}
         </div>
       </section>
+      <section className="wrap split">
+        <div>
+          <h2>Why recipes get lost</h2>
+          <p>
+            A handwritten list rarely says when the ghee begins to separate or
+            how the carrots should feel. Your voice carries those details.
+          </p>
+        </div>
+        <div>
+          <h2>A little help with measures</h2>
+          <p>
+            When you say “a little”, similar recipes can help us suggest an
+            amount. Your words stay alongside each suggestion.
+          </p>
+        </div>
+      </section>
       <div className="band">
         <section className="wrap split">
           <div>
-            <div className="eyebrow">Interactive example</div>
+            <div className="eyebrow">Try an example</div>
             <h2>
               A little more, <em>andaaz se.</em>
             </h2>
@@ -96,7 +108,7 @@ export default function Home() {
                 Carrots <b>{added ? "1,200" : "1,000"} g</b>
               </li>
               <li>
-                Sugar <b>Estimated · 180 g</b>
+                Sugar <b>180 g · Suggested</b>
               </li>
             </ul>
             <button className="btn" onClick={() => set(!added)}>
@@ -119,7 +131,7 @@ export default function Home() {
         <img className="mx-auto w-20" src="/mark.svg" alt="" />
         <h2>Give your family recipes a home.</h2>
         <Link className="btn" to="/studio">
-          Start Cooking <ArrowRight />
+          Start Recording <ArrowRight />
         </Link>
       </section>
     </>

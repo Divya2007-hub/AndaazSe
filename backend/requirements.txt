@@ -34,7 +34,6 @@ opentelemetry-instrumentation-threading==0.67b1
 opentelemetry-sdk==1.46.1
 opentelemetry-semantic-conventions==0.67b1
 packaging==26.4
-pillow==13.0.0
 pluggy==1.7.0
 propcache==0.5.4
 pycparser==3.12
@@ -46,14 +45,16 @@ pytest==9.2.0
 python-dateutil==4.0.0
 python-dotenv==1.2.4
 python-multipart==0.0.35
-pywin32==312
+pywin32==312; sys_platform == "win32"
 PyYAML==6.0.5
 referencing==0.37.0
 rpds-py==2026.9.1
 s3transfer==0.19.4
 sse-starlette==4.0.1
 starlette==1.10.0
-strands-agents==1.70.0
+google-genai==2.34.0
+ollama==0.6.5
+strands-agents[ollama,gemini]==1.70.0
 truststore==0.10.5
 typing-inspection==0.4.5
 typing_extensions==4.16.0

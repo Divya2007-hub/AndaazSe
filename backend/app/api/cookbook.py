@@ -3,7 +3,7 @@ import sqlite3
 from contextlib import contextmanager
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException,Request
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -11,8 +11,14 @@ class Details(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     title: str = Field(min_length=1, max_length=120)
     family: str = Field(default="", max_length=80)
-    category: str = Field(min_length=1, max_length=50)
+    category: str = Field(default="Family recipe",min_length=1, max_length=50)
     tips: str = Field(default="", max_length=3000)
+    preparation: str = Field(default="", max_length=3000)
+    duration: str = Field(default="", max_length=50)
+    method_notes: str = Field(default="", max_length=3000)
+    cuisine:str=Field(default='',max_length=50)
+    prep_time:str=Field(default='',max_length=50)
+    servings:int|None=Field(None,gt=0,le=1000)
     version: int
     explanations: bool = False
 
@@ -21,7 +27,7 @@ class Favorite(BaseModel):
     favorite: bool
 
 
-def cookbook(path, read):
+def cookbook(path, read,cloud):
     router = APIRouter(prefix="/recipes")
 
     @contextmanager
@@ -72,9 +78,11 @@ def cookbook(path, read):
                 )
             if state["context"]["pending"]:
                 raise HTTPException(409, "Review pending proposals before saving")
-            if not state["ingredients"] and not state["estimation"]["unknown"]:
+            if not state["ingredients"] and not state["estimation"]["unknown"] and not state["estimation"]["variables"]:
                 raise HTTPException(422, "Add an ingredient before saving")
-            state["estimation"].pop("profile", None)
+            for field in ("profile", "profiles", "preferences"):
+                state["estimation"].pop(field, None)
+            state["servings"] = details.servings or state["estimation"]["settings"].get("servings")
             state["estimation"].pop("settings", None)
             payload = json.dumps({**details.model_dump(), **state})
             db.execute(
@@ -83,6 +91,25 @@ def cookbook(path, read):
                 (str(sid), payload),
             )
         return get(sid)
+
+    @router.post("/{sid}/documents")
+    async def documents(sid:UUID,request:Request,consent:bool=False):
+        import asyncio
+        if not consent:raise HTTPException(403,"Storage consent required")
+        recipe=get(sid)
+        data=await request.body()
+        if len(data)>12000000 or not data.startswith(b"%PDF-"):raise HTTPException(422,"Invalid PDF")
+        key=f"andaaz/{sid}/recipe"
+        document={k:recipe.get(k) for k in ("title","family","servings","cuisine","preparation","duration","tips","ingredients","instructions","cues")}
+        document["directions"]=recipe["estimation"].get("variables",[])
+        document["method"]=recipe.get("reconciliation",{}).get("method",[])
+        try:
+            await asyncio.to_thread(cloud.put_private,key+".pdf","application/pdf",data)
+            await asyncio.to_thread(cloud.put_private,key+".json","application/json",json.dumps(document,ensure_ascii=False).encode())
+        except Exception:raise HTTPException(503,"Could not verify both files. Retry the save.") from None
+        with connection() as db:
+            db.execute("UPDATE recipes SET data=json_set(data,'$.pdf_s3_key',?) WHERE id=?",(key+".pdf",str(sid)))
+        return {"saved":True}
 
     @router.patch("/{sid}")
     def favorite(sid: UUID, body: Favorite):

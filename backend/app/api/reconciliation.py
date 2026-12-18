@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 from fastapi import HTTPException
 
 from ..agents.cooking import orchestrate
-from ..integrations.vision import observe
+
 from ..models.context import Decision, Proposal, Request
 from ..models.events import Event
 from ..services import memory
@@ -124,35 +124,31 @@ def install(router, db_for, read, broadcast, check_recording, Segment, Text, clo
                 and db.execute("SELECT 1 FROM segments WHERE id=?", (key,)).fetchone()
             ):
                 return fetch(db, sid, key)
-            evidence = [
-                x[0]
-                for x in db.execute(
-                    """SELECT id FROM frames WHERE session=? AND
-                abs(julianday(timestamp)-julianday(?))*86400<=15 ORDER BY rowid DESC LIMIT 6""",
-                    (str(sid), body.timestamp.isoformat()),
-                )
-            ]
         state = read(sid)
         if state["complete"] and not edit:
             raise HTTPException(409, "Session already completed")
         req = Request(
             segment_id=key,
             text=body.text,
-            evidence=evidence,
+            evidence=[],
             context=memory.compact(state["context"]),
         )
-        if cloud.consent(sid).vision and not edit:
-            await asyncio.sleep(0.35)
-            with db_for(sid) as db:
-                req.evidence = [
-                    UUID(x[0])
-                    for x in db.execute(
-                        "SELECT id FROM frames WHERE session=? AND abs(julianday(timestamp)-julianday(?))*86400<=15 ORDER BY rowid DESC LIMIT 6",
-                        (str(sid), body.timestamp.isoformat()),
-                    )
-                ]
-            await asyncio.to_thread(
-                observe, cloud, sid, req, state, body.timestamp.isoformat()
+        from ..database.references import SQLiteCatalog
+
+        with db_for(sid) as db:
+            refs = SQLiteCatalog(db).all()
+            req.context["catalog_titles"] = [
+                r.dish
+                for r in refs
+                if r.dish.casefold() == body.text.lower().strip(" .।")
+            ]
+            req.context["catalog_ingredients"] = list(
+                {
+                    n
+                    for r in refs
+                    if r.dish == state["estimation"]["dish"]
+                    for n in r.ingredients
+                }
             )
         result, provider = await asyncio.to_thread(orchestrate, cloud, sid, req, state)
         with db_for(sid) as db:
@@ -182,22 +178,19 @@ def install(router, db_for, read, broadcast, check_recording, Segment, Text, clo
                         body.text,
                     ),
                 )
+            from ..services.language import clean
+            if not edit:
+                db.execute("INSERT INTO segment_details VALUES(?,(SELECT language FROM recording_language WHERE recording=?),?,?,?,?)",(key,str(body.recording),body.start_seconds,body.end_seconds,body.confidence,clean(body.text)))
+            else:
+                db.execute("UPDATE segment_details SET normalized=? WHERE id=?",(clean(body.text),key))
             if result.dish and not (
                 result.dish == "halwa" and state["context"]["dish"]
             ):
                 db.execute(
                     "INSERT OR REPLACE INTO dishes VALUES(?,?)", (str(sid), result.dish)
                 )
-            current_frames = [
-                x[0]
-                for x in db.execute(
-                    """SELECT id FROM frames WHERE session=? AND
-                abs(julianday(timestamp)-julianday(?))*86400<=15 ORDER BY rowid DESC LIMIT 6""",
-                    (str(sid), body.timestamp.isoformat()),
-                )
-            ]
             for p in result.events:
-                p.evidence = [UUID(x) for x in current_frames]
+                p.evidence=[]
                 if edit and p.action not in (
                     "ignore",
                     "negative",

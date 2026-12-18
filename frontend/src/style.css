@@ -309,24 +309,6 @@ ol li {
 .actions {
   flex-wrap: wrap;
 }
-.camera {
-  background: #342d25;
-  color: white;
-  padding: 44px 18px;
-  text-align: center;
-  border-radius: 8px;
-}
-.camera > svg {
-  margin: auto;
-}
-.camera p,
-.camera button {
-  color: #efe3ca;
-  margin-inline: auto;
-}
-.camera .actions {
-  justify-content: center;
-}
 .workspace {
   padding-top: 46px;
 }
@@ -559,15 +541,6 @@ small {
 .capture fieldset {
   min-width: 0;
 }
-.capture .camera {
-  padding: 16px;
-}
-.capture .device {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
-  margin-top: 14px;
-}
 .capture small {
   letter-spacing: 0.03em;
   text-transform: none;
@@ -591,11 +564,6 @@ small {
 .capture a {
   text-decoration: underline;
 }
-.capture video {
-  max-height: 330px;
-  object-fit: contain;
-}
-
 .intelligence h3 {
   text-transform: capitalize;
 }
@@ -653,3 +621,10 @@ small {
 .estimate-note .actions {
   margin-bottom: 10px;
 }
+
+.capture .record{font-size:1.35rem;min-height:76px;width:100%;justify-content:center;margin:18px 0}
+.capture p,.capture label,.capture select,.segments{font-size:1.13rem;line-height:1.55}
+.capture input[type=checkbox]{width:22px;height:22px}
+.capture select{width:100%;min-height:52px}
+.capture label{margin:1rem 0;display:block}
+@media print{.tools{display:none!important}}

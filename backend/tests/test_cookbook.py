@@ -1,5 +1,5 @@
 from fastapi.testclient import TestClient
-from backend.app.api.main import create_app
+from backend.app.api.main import create_workspace as create_app
 
 
 def test_cookbook(tmp_path):

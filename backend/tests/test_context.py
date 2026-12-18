@@ -5,8 +5,8 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.app.api.main import create_app
-from backend.app.integrations.reasoning import Bedrock
+from backend.app.api.main import create_workspace as create_app
+from backend.app.integrations import reasoning
 
 
 @pytest.fixture
@@ -199,36 +199,12 @@ def test_fallback(kitchen, monkeypatch, invalid):
             return {"events": [{"action": "delete", "quantity": -100}]}
         raise TimeoutError
 
-    monkeypatch.setenv("ANDAAZ_PROVIDER", "bedrock")
-    monkeypatch.setattr(Bedrock, "extract", broken)
+    monkeypatch.setenv("ANDAAZ_PROVIDER", "ollama")
+    monkeypatch.setattr(reasoning, "infer", broken)
     _, _, say, state, _ = kitchen
     say("I added 100 g sugar")
     assert state()["context"]["provider"] == "Local rules (fallback)"
     assert state()["ingredients"][0]["quantity"] == "100"
-
-
-def test_link_late_evidence(kitchen):
-    from io import BytesIO
-
-    from PIL import Image
-
-    c, url, say, state, _ = kitchen
-    rid = str(uuid4())
-    c.put(url + "/recordings/" + rid, json={"consent": True, "status": "active"})
-    say("Stir until golden")
-    say("Thoda sa namak")
-    out = BytesIO()
-    Image.new("RGB", (16, 16)).save(out, "JPEG")
-    key = c.post(
-        url + "/frames/" + rid,
-        content=out.getvalue(),
-        headers={"Content-Type": "image/jpeg"},
-        params={"timestamp": datetime.now(timezone.utc).isoformat()},
-    ).json()["id"]
-    for section in ["step_evidence", "pending"]:
-        assert state()["context"][section][0]["evidence"] == [key]
-    c.delete(url + "/frames/" + key)
-    assert state()["context"]["pending"][0]["evidence"] == []
 
 
 def test_live_context(kitchen):

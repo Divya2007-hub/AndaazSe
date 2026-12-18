@@ -1,6 +1,8 @@
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Menu, X, ArrowUpRight, BookOpen } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Account, resetPrivateData } from "./Account";
+import { api } from "../services/api";
 export function Brand() {
   return (
     <Link to="/" className="brand">
@@ -12,11 +14,25 @@ export function Brand() {
 export function Start() {
   return (
     <Link className="btn" to="/studio">
-      Start Cooking <ArrowUpRight size={18} />
+      Start Recording <ArrowUpRight size={18} />
     </Link>
   );
 }
 export function Layout() {
+  const [user, setUser] = useState<string | null>();
+  useEffect(() => {
+    api<{ name: string | null }>("/auth/me")
+      .then((r) => setUser(r.name))
+      .catch(() => setUser(null));
+    const refresh = (e: StorageEvent) => {
+      if (e.key === "account-change") {
+        sessionStorage.clear();
+        window.location.reload();
+      }
+    };
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
+  }, []);
   const [open, toggle] = useState(false),
     location = useLocation();
   useEffect(() => {
@@ -32,13 +48,25 @@ export function Layout() {
           <Brand />
           <nav className={open ? "open" : ""}>
             <NavLink to="/">Home</NavLink>
-            <Link to="/#how">How It Works</Link>
+            {location.pathname === "/" && <Link to="/#how">How it works</Link>}
             <NavLink to="/cookbook">
               <BookOpen size={17} />
               Family Cookbook
             </NavLink>
+            {user && (
+              <button
+                onClick={() =>
+                  api("/auth/logout", "POST")
+                    .then(resetPrivateData)
+                    .catch(() => alert("Logout failed. Retry."))
+                }
+              >
+                Sign out
+              </button>
+            )}
           </nav>
-          <Start />
+          {!location.pathname.startsWith("/studio") &&
+            !location.pathname.startsWith("/review") && <Start />}
           <button
             className="hamb"
             aria-label="Menu"
@@ -50,7 +78,13 @@ export function Layout() {
         </div>
       </header>
       <main>
-        <Outlet />
+        {location.pathname === "/" || user ? (
+          <Outlet />
+        ) : user === undefined ? (
+          <p>Opening your kitchen…</p>
+        ) : (
+          <Account />
+        )}
       </main>
       <footer>
         <div className="wrap bar">
