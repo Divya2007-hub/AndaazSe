@@ -82,6 +82,7 @@ const { chromium } = require("playwright");
         const zero = ctx.createConstantSource();
         zero.offset.value = 0;
         zero.connect(dest);
+        window.testSignal = zero;
         zero.start();
         await ctx.resume();
         return dest.stream;
@@ -131,6 +132,15 @@ const { chromium } = require("playwright");
       await p.waitForURL(recordingUrl);
       await field("Language").waitFor();
     }
+    if (
+      (await p.locator(".voicePermission input:checked").count()) ||
+      (await p
+        .getByRole("button", { name: "Start Recording", exact: true })
+        .isEnabled())
+    )
+      throw Error("Consent must be explicit");
+    for (const language of ["gu-IN", "en-IN", "multi", "hi-IN"])
+      await field("Language").selectOption(language);
     await shot("record");
     await p.getByText("Personal measurements & recipe sources").click();
     await p.getByText("My bowls, spoons & preferences").click();
@@ -257,6 +267,23 @@ const { chromium } = require("playwright");
     await p.getByText("1 kg", { exact: true }).first().waitFor();
     await p.getByText("धीमी आंच पर पकाना।").first().waitFor();
     await p.getByText(/Still listening/).waitFor();
+    await p.evaluate(() => {
+      window.hasSignal = () =>
+        document
+          .querySelector(".voiceTrace")
+          .getContext("2d")
+          .getImageData(0, 0, 600, 100)
+          .data.some((v) => v !== 0);
+      if (window.hasSignal()) throw Error("Activity displayed during silence");
+      window.testSignal.offset.value = 0.1;
+    });
+    await p.waitForFunction(() => window.hasSignal());
+    await p.evaluate(() => {
+      window.testSignal.offset.value = 0;
+    });
+    await p.waitForFunction(() => !window.hasSignal());
+    if ((await p.getByRole("timer").innerText()).startsWith("00:00"))
+      throw Error("Recording clock failed to advance");
     await p.getByText("Suggested", { exact: true }).first().waitFor();
     await click("Back");
     await p.getByText(/Please finish the recording/).waitFor();
@@ -276,7 +303,7 @@ const { chromium } = require("playwright");
     await p.waitForURL("**/recipe/*");
     await p
       .locator("article")
-      .getByText(/धीमी आंच/)
+      .getByText(/धीमी आ[ँं]च|low (?:heat|flame)|gentle heat/i)
       .first()
       .waitFor();
     await p
@@ -315,6 +342,11 @@ const { chromium } = require("playwright");
       .getByText("Add sugar to taste.")
       .first()
       .waitFor();
+    await p
+      .locator("details[open]")
+      .getByText("धीमी आंच पर पकाना।", { exact: true })
+      .first()
+      .waitFor();
     await p.getByText("Original words & recordings").click();
     await click("How we estimated sugar");
     await p.getByRole("dialog").getByText(/175 g/).first().waitFor();
@@ -341,8 +373,19 @@ const { chromium } = require("playwright");
     await p.locator(".book").first().waitFor();
     await field("Search recipes").fill("");
     await click("Favorite Gajar Ka Halwa");
-    await p.locator(".heart[aria-pressed=true]").waitFor();
+    await p
+      .locator('[aria-label="Favorite Gajar Ka Halwa"][aria-pressed=true]')
+      .waitFor();
     await click("Favorites");
+    await field("Search recipes").fill("Gajar");
+    await p.locator(".zSuggestions button").first().click();
+    await p.locator(".arrived .zFeature h2").waitFor();
+    const magazinePDF = p.waitForEvent("download");
+    await click("Download PDF");
+    if ((await magazinePDF).suggestedFilename() !== "Andaaz-Se.pdf")
+      throw Error("Magazine export failed");
+    await p.keyboard.press("Escape");
+    await field("Search recipes").fill("");
     await p.getByText("Open Recipe", { exact: false }).first().click();
     await p.waitForURL("**/recipe/*");
     await p.getByRole("link", { name: "Edit Recipe" }).click();

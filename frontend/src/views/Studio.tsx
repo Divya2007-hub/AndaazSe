@@ -17,16 +17,40 @@ import type { Entry, State, Recipe } from "../types";
 
 import { Archive, Timeline } from "../components/Timeline";
 import Capture from "../components/Capture";
+import { Orb, StudioTitle, StudioStatus } from "../components/StudioArt";
 export function Begin() {
   const go = useNavigate(),
     [error, set] = useState(""),
     [busy, lock] = useState(false);
+  const create = async () => {
+    lock(true);
+    try {
+      const s = await api<State>("/sessions", "POST");
+      localStorage.setItem("active", s.session_id);
+      go("/studio/" + s.session_id);
+    } catch (e) {
+      set(String(e));
+      lock(false);
+    }
+  };
   const last = localStorage.getItem("active");
   return (
-    <section className="wrap center welcome">
-      <div className="kitchenArt" />
-      <div className="paper">
-        <h1>What’s cooking?</h1>
+    <section className="studioSpread studioStart">
+      <div className="voiceStage">
+        <StudioTitle />
+        <Orb>
+          <button
+            className="voiceMic"
+            aria-label="Set up a fresh session"
+            disabled={busy}
+            onClick={create}
+          >
+            <Mic aria-hidden />
+          </button>
+        </Orb>
+      </div>
+      <div className="studioWelcome">
+        <h2>Start a session</h2>
         <p>
           Choose your language, then start recording. Speak naturally and pause
           whenever you need.
@@ -36,21 +60,7 @@ export function Begin() {
             Continue my recipe
           </Link>
         )}{" "}
-        <button
-          className="btn"
-          disabled={busy}
-          onClick={async () => {
-            lock(true);
-            try {
-              const s = await api<State>("/sessions", "POST");
-              localStorage.setItem("active", s.session_id);
-              go("/studio/" + s.session_id);
-            } catch (e) {
-              set(String(e));
-              lock(false);
-            }
-          }}
-        >
+        <button className="btn" disabled={busy} onClick={create}>
           <Mic />
           {busy ? "Starting…" : "New recording"}
         </button>
@@ -102,9 +112,8 @@ function Session({ id, review }: { id: string; review: boolean }) {
   const record = (data: object) => send("/events", data);
   if (processing)
     return (
-      <section role="status" className="wrap center">
-        <h2>Bringing your recipe together</h2>
-        <p>Checking quantities and the order of your cooking steps…</p>
+      <section className="studioPage">
+        <StudioStatus stage="Checking quantities and cooking steps" />
       </section>
     );
   const undo = () =>
@@ -165,7 +174,16 @@ function Session({ id, review }: { id: string; review: boolean }) {
     s.estimation.unknown.length
   );
   return (
-    <section className={"wrap page " + (review ? "recipePage" : "recorder")}>
+    <section
+      className={
+        review ? "wrap page recipePage" : "wrap page recorder studioPage"
+      }
+    >
+      {review && s.complete && (
+        <div className="studioReady" role="status">
+          ✳ Your recipe is ready
+        </div>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -179,7 +197,7 @@ function Session({ id, review }: { id: string; review: boolean }) {
           </button>
         </Heading>
       ) : s.complete ? (
-        <div className="paper center">
+        <div className="studioStatus">
           <h1>Your recipe is ready</h1>
           <button className="btn" onClick={finish}>
             Review recipe

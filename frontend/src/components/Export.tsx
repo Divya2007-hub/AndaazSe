@@ -3,7 +3,7 @@ import { amount } from "./Recipe";
 import { useState } from "react";
 import type { Recipe } from "../types";
 
-function sections(r: Recipe) {
+export function sections(r: Recipe) {
   const overview = [
     r.family,
     r.cuisine,
@@ -120,7 +120,7 @@ async function pdf(r: Recipe) {
   write();
   return doc.output("blob");
 }
-export function Export({ r }: { r: Recipe }) {
+export function Export({ r, compact }: { r: Recipe; compact?: boolean }) {
   const [message, set] = useState("");
   async function run(kind: string) {
     try {
@@ -174,19 +174,23 @@ export function Export({ r }: { r: Recipe }) {
           <Download />
           Download PDF
         </button>
-        <button className="btn outline" onClick={() => run("Share")}>
-          <Share2 />
-          Share Recipe
-        </button>
+        {!compact && (
+          <button className="btn outline" onClick={() => run("Share")}>
+            <Share2 />
+            Share Recipe
+          </button>
+        )}
       </div>
-      <details>
-        <summary>More options</summary>
-        <button onClick={() => run("Copy recipe")}>Copy recipe</button>
-        <button onClick={() => window.print()}>Print recipe</button>
-        <button onClick={() => run("Save private PDF and recipe to S3")}>
-          Save a private copy online
-        </button>
-      </details>
+      {!compact && (
+        <details>
+          <summary>More options</summary>
+          <button onClick={() => run("Copy recipe")}>Copy recipe</button>
+          <button onClick={() => window.print()}>Print recipe</button>
+          <button onClick={() => run("Save private PDF and recipe to S3")}>
+            Save a private copy online
+          </button>
+        </details>
+      )}
       {message && <p role="status">{message}</p>}
     </div>
   );

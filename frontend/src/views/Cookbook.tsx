@@ -1,14 +1,9 @@
 import { Link, useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { Heart, Trash2, BookOpen } from "lucide-react";
-import {
-  Cover,
-  Heading,
-  Ingredients,
-  Steps,
-  Notes,
-} from "../components/Recipe";
-import { Start } from "../components/Layout";
+import { lazy, Suspense } from "react";
+const Magazine = lazy(() => import("./Magazine"));
+import { Heading, Ingredients, Steps, Notes } from "../components/Recipe";
+
 import { api } from "../services/api";
 import type { Recipe } from "../types";
 import { Timeline } from "../components/Timeline";
@@ -42,6 +37,7 @@ export function Cookbook() {
         r.title,
         r.family,
         ...r.ingredients.map((i) => i.ingredient),
+        ...(r.estimation?.batch?.items || []).map((i) => i.ingredient),
         ...(r.estimation?.variables || []).map((v) => v.ingredient),
       ]
         .join(" ")
@@ -67,83 +63,67 @@ export function Cookbook() {
     }
   }
   return (
-    <section className="wrap workspace library">
-      <div className="eyebrow">Your private collection</div>
-      <h1>Family Cookbook</h1>
-      <div className="actions filters">
-        <input
-          type="search"
-          placeholder="Search recipes, family or ingredients"
-          aria-label="Search recipes"
-          onChange={(e) => find(e.target.value)}
-        />
-        <select aria-label="Category" onChange={(e) => filter(e.target.value)}>
-          <option value="">All categories</option>
-          {[...new Set(data?.map((r) => r.category))].map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-        <button
-          className={"btn " + (!fav ? "outline" : "")}
-          aria-pressed={fav}
-          onClick={() => toggle(!fav)}
-        >
-          <Heart />
-          Favorites
-        </button>
-      </div>
-      {error && <p role="alert">{error}</p>}
-      {!data && !error && "Loading cookbook…"}
-      {list && !list.length && (
-        <section className="center">
-          <BookOpen className="mx-auto" />
-          <h2>
-            {data?.length ? "No matching recipes" : "Your first page awaits"}
-          </h2>
-          {!data?.length && <Start />}
-        </section>
-      )}
-      <div className="books">
-        {list?.map((r) => (
-          <article key={r.session_id} className="book paper">
-            <Cover title={r.title} />
-            <button
-              className="heart"
-              disabled={busy}
-              aria-label={"Favorite " + r.title}
-              aria-pressed={r.favorite}
-              onClick={() => change(r)}
-            >
-              <Heart fill={r.favorite ? "currentColor" : "none"} />
-            </button>
-            <div className="bookText">
-              <div className="eyebrow">{r.category}</div>
-              <h3>{r.title}</h3>
-              {r.family && <p className="byline">From {r.family}</p>}
-              {(r.tips || r.preparation || r.method_notes) && (
-                <p className="shortNote">
-                  {r.tips || r.preparation || r.method_notes}
-                </p>
-              )}
-              <div className="line">
-                <Link to={"/recipe/" + r.session_id}>Open Recipe →</Link>
-                <button
-                  disabled={busy}
-                  aria-label={"Delete " + r.title}
-                  onClick={() => change(r, true)}
-                >
-                  <Trash2 size={19} />
-                </button>
-              </div>
-            </div>
-          </article>
-        ))}
-      </div>
-    </section>
+    <Suspense fallback={<p className="wrap">Opening your cookbook…</p>}>
+      <Magazine
+        {...{
+          data,
+          list,
+          search,
+          find,
+          category,
+          filter,
+          fav,
+          toggle,
+          error,
+          busy,
+          change,
+        }}
+      />
+    </Suspense>
   );
 }
 import { Breakdown } from "../components/Quantities";
 import { Export } from "../components/Export";
+export function EditRecipe({ r }: { r: Recipe }) {
+  return (
+    <Link
+      to={"/review/" + r.session_id + "?edit"}
+      onClick={() => {
+        const {
+          cuisine,
+          prep_time,
+          servings,
+          title,
+          family,
+          category,
+          tips,
+          duration,
+          preparation,
+          method_notes,
+          explanations,
+        } = r;
+        sessionStorage.setItem(
+          "draft:" + r.session_id,
+          JSON.stringify({
+            cuisine,
+            prep_time,
+            servings,
+            title,
+            family,
+            category,
+            tips,
+            duration,
+            preparation,
+            method_notes,
+            explanations,
+          }),
+        );
+      }}
+    >
+      Edit Recipe
+    </Link>
+  );
+}
 export function Viewer() {
   const { id } = useParams(),
     { data: r, error } = useLoad<Recipe>("/recipes/" + id);
@@ -153,42 +133,7 @@ export function Viewer() {
     <section className="wrap page recipePage">
       <div className="recipeNav tools">
         <Link to="/cookbook">← Family Cookbook</Link>
-        <Link
-          to={"/review/" + id + "?edit"}
-          onClick={() => {
-            const {
-              cuisine,
-              prep_time,
-              servings,
-              title,
-              family,
-              category,
-              tips,
-              duration,
-              preparation,
-              method_notes,
-              explanations,
-            } = r;
-            sessionStorage.setItem(
-              "draft:" + id,
-              JSON.stringify({
-                cuisine,
-                prep_time,
-                servings,
-                title,
-                family,
-                category,
-                tips,
-                duration,
-                preparation,
-                method_notes,
-                explanations,
-              }),
-            );
-          }}
-        >
-          Edit Recipe
-        </Link>
+        <EditRecipe r={r} />
       </div>
       <Heading r={r}>
         <Export r={r} />

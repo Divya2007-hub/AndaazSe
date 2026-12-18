@@ -6,3 +6,9 @@
 - Lucide React icons are bundled locally under the package ISC and MIT licenses.
 
 - frontend/public/halwa.webp — AI-generated illustration of Gajar ka Halwa created for Andaaz Se. It represents a serving suggestion, independent of the recorded ingredients.
+
+## Family Cookbook magazine
+
+- chaat.webp, chai.webp, dal.webp, poha.webp, lime.webp and chilli.webp are original AI-generated food and ingredient illustrations for Andaaz Se. The local WebP cutouts are serving suggestions, independent of the cook’s recording. Unmatched titles use a utensil illustration.
+- Anton and Caveat are bundled locally via Fontsource under the SIL Open Font License. See each package LICENSE.
+- The cover lettering layout, barcode, sticker and printed textures use project CSS. Page turning uses react-pageflip and StPageFlip (MIT).

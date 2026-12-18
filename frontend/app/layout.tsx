@@ -1,5 +1,6 @@
 import "../src/style.css";
 import "../src/family.css";
+import "../src/magazine.css";
 export const metadata = {
   title: "Andaaz Se",
   description: "Preserve your grandmother’s cooking wisdom.",

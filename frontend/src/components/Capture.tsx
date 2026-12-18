@@ -1,7 +1,7 @@
 import { useBlocker } from "react-router-dom";
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
-import { Mic, Square, LoaderCircle } from "lucide-react";
-import { motion } from "framer-motion";
+import { Mic, Square, Languages, ChevronDown } from "lucide-react";
+import { StudioTitle, StudioStatus, Orb } from "./StudioArt";
 import { api } from "../services/api";
 import { AmazonSpeech } from "../services/transcribe";
 import { BrowserSpeech, type Transcriber } from "../services/speech";
@@ -43,6 +43,14 @@ export default function Capture({
     stopping = useRef(false),
     failed = useRef(false),
     received = useRef(false);
+  const analyser = useRef<AnalyserNode | null>(null);
+  const desk = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (active && !stage)
+      desk.current
+        ?.closest(".studioSpread")
+        ?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [active, stage]);
   const transcript = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const box = transcript.current;
@@ -54,6 +62,7 @@ export default function Capture({
     rec.current?.stream.getTracks().forEach((x) => x.stop());
     void audio.current?.close().catch(() => {});
     audio.current = null;
+    analyser.current = null;
   }
   useEffect(() => {
     mounted.current = true;
@@ -135,6 +144,8 @@ export default function Capture({
       const start = Date.now();
       const ctx = (audio.current = new AudioContext());
       const meter = ctx.createAnalyser();
+      analyser.current = meter;
+      if (ctx.state === "suspended") void ctx.resume().catch(() => {});
       ctx.createMediaStreamSource(stream).connect(meter);
       const samples = new Uint8Array(meter.fftSize);
       let last = start;
@@ -293,181 +304,213 @@ export default function Capture({
     return () => window.removeEventListener("beforeunload", warn);
   }, [capturing]);
   if (complete) return <p>Your recording has finished.</p>;
-  if (stage)
-    return (
-      <motion.article
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        className="paper center"
-        role="status"
-      >
-        <LoaderCircle className="animate-spin mx-auto" />
-        <h2>{stage}</h2>
-      </motion.article>
-    );
+  if (stage) return <StudioStatus stage={stage} />;
+  const stopped = !!rec.current && !active;
+  const seconds = active || stopped ? elapsed : 0;
   return (
-    <article className={"paper capture" + (active ? " recording" : "")}>
-      <div className="center recorderTop">
+    <article className={"studioSpread" + (active ? " onAir" : "")}>
+      <div className="voiceStage">
+        <StudioTitle />
+        <Orb meter={active ? analyser.current : null}>
+          <button
+            className="voiceMic"
+            type="button"
+            aria-label={
+              active
+                ? "Stop microphone"
+                : stopped
+                  ? "Retry audio save"
+                  : "Start microphone"
+            }
+            disabled={mode === "demo" || (!active && !stopped && !consent)}
+            onClick={active || stopped ? end : begin}
+          >
+            {active ? (
+              <Square fill="currentColor" size={40} />
+            ) : (
+              <Mic size={52} strokeWidth={2.3} />
+            )}
+          </button>
+        </Orb>{" "}
+        <div className="voiceReadout">
+          <div role="status" className="voiceState">
+            {active
+              ? failed.current
+                ? "Recording audio only"
+                : "Recording"
+              : stopped
+                ? "Stopped"
+                : mode === "demo"
+                  ? "Sample recipe"
+                  : "Standby"}
+          </div>
+          <div role="timer" className="voiceClock">
+            {String(Math.floor(seconds / 60)).padStart(2, "0")}:
+            {String(seconds % 60).padStart(2, "0")}
+            <span> / 10:00</span>
+          </div>
+        </div>
+      </div>
+      <div ref={desk} className="voiceDesk">
         {blocker.state === "blocked" && (
-        <p role="alert">Please finish the recording before leaving this page.</p>
-      )}
-      <div className="eyebrow">{active ? "Recording" : "Family recipes"}</div>
-        <h1>
-          {active
-            ? failed.current
-              ? "Recording audio only"
-              : "Listening to your recipe…"
-            : "Record your recipe"}
-        </h1>
-        {active ? (
-          <>
-            <div className="soundMark">
-              <Mic size={42} />
-            </div>
-            <div className="clock" role="timer">
-              {String(Math.floor(elapsed / 60)).padStart(2, "0")}:
-              {String(elapsed % 60).padStart(2, "0")}
-            </div>
-            <p role="status">
-              {failed.current
-                ? "Live transcription stopped. End Recording when you’re ready."
-                : quiet
-                  ? "Still listening. Continue whenever you’re ready."
-                  : status === "Connecting"
-                    ? "Connecting to the speech service…"
-                    : "Speak naturally and pause whenever you like."}
+          <p role="alert">
+            Please finish the recording before leaving this page.
+          </p>
+        )}
+        {!active && !stopped && <h2>Session setup</h2>}
+        {active && (
+          <p role="status" className="voicePrompt">
+            {failed.current
+              ? "Live transcription stopped. End Recording when you’re ready."
+              : quiet
+                ? "Still listening. Continue whenever you’re ready."
+                : status === "Connecting"
+                  ? "Connecting to the speech service…"
+                  : "Listening to your recipe… Pause whenever you like."}
+          </p>
+        )}
+        <fieldset hidden={active || !!rec.current}>
+          <label className="voiceLanguage">
+            <Languages aria-hidden /> Language
+            <select value={language} onChange={(e) => lang(e.target.value)}>
+              <option value="hi-IN">हिन्दी · Hindi</option>
+              <option value="gu-IN">ગુજરાતી · Gujarati</option>
+              <option value="en-IN">English</option>
+              {mode === "amazon" && (
+                <option value="multi">Hindi and English · automatic</option>
+              )}
+            </select>
+            <ChevronDown aria-hidden />
+          </label>
+          <details className="options">
+            <summary>Recording options &amp; privacy</summary>
+            <label>
+              Transcription
+              <select
+                value={mode}
+                onChange={(e) => {
+                  choose(e.target.value);
+                  if (language === "multi") lang("hi-IN");
+                  agree(false);
+                  save(false);
+                }}
+              >
+                <option value="amazon">Cloud speech recognition</option>
+                <option value="browser">Use browser speech</option>
+                <option value="demo">Try a sample recipe</option>
+              </select>
+            </label>
+            <p>
+              Amazon Transcribe or your browser turns speech into text. Google
+              Gemini or Ollama may process your transcript. Private recordings
+              use Amazon S3. You can delete the audio later without losing your
+              recipe.
             </p>
+          </details>
+          {mode !== "demo" && (
+            <label className="voicePermission">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => agree(e.target.checked)}
+              />{" "}
+              <span>
+                I agree to record my voice, save my words and let{" "}
+                {mode === "amazon"
+                  ? "a cloud speech service"
+                  : "my browser’s speech service"}{" "}
+                transcribe them. My words may be analysed online to write this
+                recipe.
+              </span>
+            </label>
+          )}
+        </fieldset>
+        {!active && mode !== "demo" && (
+          <label className="voicePermission">
+            <input
+              disabled={active}
+              type="checkbox"
+              checked={store}
+              onChange={(e) => save(e.target.checked)}
+            />{" "}
+            <span>Save my original audio privately online (optional)</span>
+          </label>
+        )}
+        {active || rec.current ? (
+          <>
+            {!active && <p>Recording stopped. Your audio is ready to save.</p>}
+            <button className="voiceAction" onClick={end}>
+              <Square />
+              {active ? "End Recording" : "Retry finishing"}
+            </button>
           </>
+        ) : mode === "demo" ? (
+          <button
+            className="voiceAction"
+            onClick={() => {
+              t.add(
+                "Sabse pehle do katori gajar le lo. Ab ismein do chamach ghee daalenge. Thodi si chini daal dena. Isko achhe se bhun lo. Jab gajar soft ho jaye tab doodh daalna. Phir isko pakne dena jab tak doodh achhe se reduce na ho jaye.",
+                "typed",
+              );
+              void end();
+            }}
+          >
+            Try the sample
+          </button>
         ) : (
-          <p>Talk us through your dish, one step at a time.</p>
+          <button className="voiceAction" disabled={!consent} onClick={begin}>
+            <Mic size={36} /> Start Recording
+          </button>
+        )}
+        {(error || t.error) && <p role="alert">{error || t.error}</p>}
+        {!active && !rec.current && mode !== "demo" && (
+          <p className="voiceLimit">
+            {!consent && "Agree to recording to start. "}Up to 10 minutes per
+            recording.
+          </p>
+        )}
+        {!active && !stopped && (
+          <details className="vkTips">
+            <summary>Recording tips</summary>
+            <p>
+              Keep the microphone close and away from the stove. Name the dish
+              first, then describe each step. Silence won’t stop the recording.
+            </p>
+          </details>
+        )}
+        {(active || t.lines.length > 0 || t.waiting.length > 0) && (
+          <>
+            <h3>Your words</h3>
+            <div ref={transcript} aria-live="polite" className="segments">
+              {t.lines.map((x) => (
+                <div key={x.id}>
+                  {active ? (x.original ?? x.text) : x.text}{" "}
+                  {!active && (
+                    <button onClick={() => t.change(x, true)}>
+                      Edit words
+                    </button>
+                  )}
+                </div>
+              ))}
+              {t.waiting.map((x) => (
+                <p key={x.id}>{x.text}</p>
+              ))}
+              {partial && <p>{partial}</p>}
+              {!failed.current &&
+                !partial &&
+                !t.lines.length &&
+                !t.waiting.length && (
+                  <p>Your words will appear here as you speak.</p>
+                )}
+            </div>
+          </>
+        )}
+        {!active && !rec.current && t.lines.length > 0 && (
+          <button className="btn outline" onClick={finish}>
+            Review recipe
+          </button>
         )}
       </div>
-      <fieldset hidden={active || !!rec.current}>
-        <label>
-          Language
-          <select value={language} onChange={(e) => lang(e.target.value)}>
-            <option value="hi-IN">हिन्दी · Hindi</option>
-            <option value="gu-IN">ગુજરાતી · Gujarati</option>
-            <option value="en-IN">English</option>
-            {mode === "amazon" && (
-              <option value="multi">Hindi and English · automatic</option>
-            )}
-          </select>
-        </label>
-        <details className="options">
-          <summary>Recording options &amp; privacy</summary>
-          <label>
-            Transcription
-            <select
-              value={mode}
-              onChange={(e) => {
-                choose(e.target.value);
-                if (language === "multi") lang("hi-IN");
-                agree(false);
-                save(false);
-              }}
-            >
-              <option value="amazon">Cloud speech recognition</option>
-              <option value="browser">Use browser speech</option>
-              <option value="demo">Try a sample recipe</option>
-            </select>
-          </label>
-          <p>
-            Amazon Transcribe or your browser turns speech into text. Google
-            Gemini or Ollama may process your transcript. Private recordings use
-            Amazon S3. You can delete the audio later without losing your
-            recipe.
-          </p>
-        </details>
-        {mode !== "demo" && (
-          <label className="permission">
-            <input
-              type="checkbox"
-              checked={consent}
-              onChange={(e) => agree(e.target.checked)}
-            />{" "}
-            <span>
-              I agree to record my voice, save my words and let{" "}
-              {mode === "amazon"
-                ? "a cloud speech service"
-                : "my browser’s speech service"}{" "}
-              transcribe them. My words may be analysed online to write this
-              recipe.
-            </span>
-          </label>
-        )}
-      </fieldset>
-      {!active && mode !== "demo" && (
-        <label className="permission">
-          <input
-            disabled={active}
-            type="checkbox"
-            checked={store}
-            onChange={(e) => save(e.target.checked)}
-          />{" "}
-          <span>Save my original audio privately online (optional)</span>
-        </label>
-      )}
-      {active || rec.current ? (
-        <>
-          {!active && <p>Recording stopped. Your audio is ready to save.</p>}
-          <button className="btn record" onClick={end}>
-            <Square />
-            {active ? "End Recording" : "Retry finishing"}
-          </button>
-        </>
-      ) : mode === "demo" ? (
-        <button
-          className="btn record"
-          onClick={() => {
-            t.add(
-              "Sabse pehle do katori gajar le lo. Ab ismein do chamach ghee daalenge. Thodi si chini daal dena. Isko achhe se bhun lo. Jab gajar soft ho jaye tab doodh daalna. Phir isko pakne dena jab tak doodh achhe se reduce na ho jaye.",
-              "typed",
-            );
-            void end();
-          }}
-        >
-          Try the sample
-        </button>
-      ) : (
-        <button className="btn record" disabled={!consent} onClick={begin}>
-          <Mic size={36} /> Start Recording
-        </button>
-      )}
-      {(error || t.error) && <p role="alert">{error || t.error}</p>}
-      {!active && !rec.current && mode !== "demo" && (
-        <p className="limit">Up to 10 minutes per recording</p>
-      )}
-      {(active || t.lines.length > 0 || t.waiting.length > 0) && (
-        <>
-          <h3>Your words</h3>
-          <div ref={transcript} aria-live="polite" className="segments">
-            {t.lines.map((x) => (
-              <div key={x.id}>
-                {active ? (x.original ?? x.text) : x.text}{" "}
-                {!active && (
-                  <button onClick={() => t.change(x, true)}>Edit words</button>
-                )}
-              </div>
-            ))}
-            {t.waiting.map((x) => (
-              <p key={x.id}>{x.text}</p>
-            ))}
-            {partial && <p>{partial}</p>}
-            {!failed.current &&
-              !partial &&
-              !t.lines.length &&
-              !t.waiting.length && (
-                <p>Your words will appear here as you speak.</p>
-              )}
-          </div>
-        </>
-      )}
-      {!active && !rec.current && t.lines.length > 0 && (
-        <button className="btn outline" onClick={finish}>
-          Review recipe
-        </button>
-      )}
     </article>
   );
 }
