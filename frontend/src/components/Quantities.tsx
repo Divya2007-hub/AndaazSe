@@ -76,6 +76,8 @@ export type Projection = {
       phrase: string;
       ids: string[];
       recorded: string[];
+      spoken_quantity?: string;
+      decision?: string;
     }[];
     optional: { ingredient: string; quantity: string; unit: string }[];
     covered: string[];
@@ -570,7 +572,17 @@ export function Calibration({ s, change }: { s: State; change: Change }) {
               <label>
                 Measure
                 <select name="measure" defaultValue={editing?.measure}>
-                  {["bowl", "spoon", "pinch", "handful", "piece"].map((u) => (
+                  {[
+                    "bowl",
+                    "spoon",
+                    "pinch",
+                    "handful",
+                    "piece",
+                    "cup",
+                    "glass",
+                    "tsp",
+                    "tbsp",
+                  ].map((u) => (
                     <option key={u}>{u}</option>
                   ))}
                 </select>

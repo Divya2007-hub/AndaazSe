@@ -117,3 +117,5 @@ Selected measurements only. International measurements adapted from [Micah Cochr
 - jc-0961407a5fa167a9f077 · [Tangy Fruit Salad](https://healthyeating.nhlbi.nih.gov/recipedetail.aspx?linkId=15&cId=12&rId=251&AspxAutoDetectCookieSupport=1) · healthyeating.nhlbi.nih.gov · https://www.nhlbi.nih.gov/about/contact/trademark-branding-and-logo
 
 Besan Ladoo · [Cook With Manali](https://www.cookwithmanali.com/besan-ladoo/) · measured subset of gram flour, ghee and bura.
+
+- [MAGGI India preparation FAQ](https://www.maggi.in/en/from-our-kitchen/) — 210 ml water per 70 g Indian masala noodle pack. Used for plain noodles only. Product variants and methods can differ.

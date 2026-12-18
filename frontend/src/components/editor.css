@@ -1,0 +1,247 @@
+.recipePage .ingredientList .illustratedRow {
+  display: grid;
+  grid-template-columns: minmax(108px, 22%) minmax(0, 1fr) auto auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 0;
+}
+.kArt {
+  width: 78px;
+  height: 78px;
+  object-fit: cover;
+  border-radius: 50%;
+  filter: drop-shadow(0 3px 2px #41281d1a);
+}
+.ingredientNode > button,
+.vesselGrid button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  width: 100%;
+  color: var(--rust);
+  font-size: 14px;
+  font-weight: 700;
+}
+.ingredientNode > button:hover .kArt {
+  transform: scale(1.05);
+}
+.ingredientNode {
+  position: relative;
+}
+.ingredientNode:before {
+  position: absolute;
+  content: "";
+  top: 38px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--line);
+  z-index: 0;
+  pointer-events: none;
+}
+.ingredientNode .kArt {
+  background: var(--ivory);
+}
+.decide,
+.photoPicker,
+.artLine,
+.amountInputs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.decide {
+  gap: 4px;
+  justify-content: center;
+}
+.decide button,
+.photoPicker button {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--rust);
+  text-decoration: underline;
+  min-height: 44px;
+}
+.vesselGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.vesselGrid button {
+  padding: 6px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: 12px;
+}
+.vesselGrid button[aria-pressed="true"] {
+  background: var(--ivory);
+  border-color: var(--rust);
+  box-shadow: inset 0 0 0 1px var(--rust);
+}
+.vesselGrid .kArt {
+  max-width: 100%;
+  border-radius: 0;
+}
+.amountInputs label {
+  flex: 1;
+  min-width: 100px;
+}
+.measureForm .btn {
+  margin-top: 14px;
+}
+.artLine div {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.photoPicker label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  color: var(--rust);
+  cursor: pointer;
+  min-height: 44px;
+  font-weight: 650;
+}
+.photoPicker label:focus-within {
+  outline: 2px solid var(--rust);
+}
+.photoPicker input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+}
+.editorHint {
+  font-size: 16px;
+  line-height: 1.45;
+}
+@media (max-width: 650px) {
+  .recipePage .ingredientList .illustratedRow {
+    grid-template-columns: 82px minmax(0, 1fr) auto auto;
+    gap: 5px;
+  }
+  .illustratedRow .ingredientNode {
+    grid-column: 1;
+    grid-row: 1/3;
+  }
+  .illustratedRow .ingredientName {
+    grid-column: 2/-1;
+    align-self: end;
+  }
+  .illustratedRow .measure {
+    grid-column: 2;
+    overflow-wrap: anywhere;
+  }
+  .ingredientNode .kArt {
+    width: 64px;
+    height: 64px;
+  }
+  .vesselGrid .kArt {
+    width: 60px;
+    height: 60px;
+  }
+  .illustratedRow .measure {
+    white-space: normal;
+  }
+}
+.recipePage .illustratedRow .measure {
+  max-width: none;
+  white-space: nowrap;
+}
+.illustratedRow .suggested {
+  white-space: nowrap;
+}
+.ingredientNode .decide button {
+  padding: 0 5px;
+}
+.ingredientNode .decide {
+  gap: 6px;
+}
+.ingredientNode .decide button:hover {
+  border-radius: 8px;
+}
+.ingredientNode .dialogBody {
+  font-weight: 400;
+  text-transform: none;
+  text-align: left;
+  white-space: normal;
+}
+.ingredientNode .dialogBody button {
+  border-radius: 10px;
+}
+@media (max-width: 650px) {
+  .recipePage .illustratedRow .measure {
+    align-items: flex-start;
+    white-space: normal;
+    min-width: 74px;
+  }
+  .illustratedRow .ingredientName {
+    max-width: none;
+  }
+  .recipePage .ingredientNode .decide {
+    gap: 0;
+  }
+}
+
+.vesselCount {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.vesselCount .kArt {
+  width: 52px;
+  height: 52px;
+  border-radius: 0;
+}
+.ingredientName .kArt {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 10px;
+}
+.photoPicker input[type="file"] {
+  max-width: 100%;
+}
+@media (max-width: 500px) {
+  .deckKeys:has(.voiceAction):has(.outline) {
+    flex-direction: column;
+  }
+}
+
+.amountGraph {
+  padding: 12px 0;
+  border-block: 1px solid var(--line);
+}
+.amountGraph > div {
+  display: grid;
+  grid-template-columns: 6.5em 1fr auto;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  min-height: 30px;
+}
+.amountGraph > div > div {
+  background: var(--ivory);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.amountGraph i {
+  display: block;
+  height: 10px;
+  background: var(--leaf);
+}
+.amountGraph > div:last-child i {
+  background: var(--rust);
+}
+.amountGraph b {
+  max-width: 6em;
+  overflow-wrap: anywhere;
+}

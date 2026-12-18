@@ -10361,5 +10361,50 @@
     "stage_for": [
       "Maggi Noodles Stir Fry"
     ]
+  },
+  {
+    "id": "maggi-india-masala",
+    "dish": "Maggi Noodles",
+    "aliases": [
+      "Masala Maggi",
+      "Maggi",
+      "मैगी"
+    ],
+    "region": "India",
+    "method": "boil",
+    "method_group": "boil",
+    "servings": 1,
+    "main": "maggi noodles",
+    "ingredients": {
+      "maggi noodles": {
+        "quantity": 70,
+        "unit": "g"
+      },
+      "maggi noodles packets": {
+        "quantity": 1,
+        "unit": "piece"
+      },
+      "water": {
+        "quantity": 210,
+        "unit": "ml"
+      }
+    },
+    "original": {
+      "water": "210 ml per pack",
+      "maggi noodles": "70 g pack"
+    },
+    "source": "MAGGI India · preparation FAQ",
+    "url": "https://www.maggi.in/en/from-our-kitchen/",
+    "provenance": "published",
+    "validation": "validated",
+    "quality": "1",
+    "notes": "Standard 70 g Indian pack. Check the packet for other sizes or variants.",
+    "cooking_liquid": "water",
+    "liquid_note": "Based on the standard Indian pack. Check your packet for other varieties.",
+    "conflicts": [
+      "stir fry",
+      "fried",
+      "stir-fry"
+    ]
   }
 ]

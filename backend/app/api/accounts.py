@@ -54,6 +54,8 @@ def gateway(path, factory):
     allowed = {origin} if production else {origin, "http://localhost:5173"}
     cookie = "__Host-andaaz" if production else "andaaz"
     auth = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    from .social import install
+    install(auth,connection,origin,cookie,production,TTL,digest)
     workspaces = {}
     busy = Counter()
     throttle = Counter()
@@ -207,8 +209,7 @@ def gateway(path, factory):
         token = digest(conn.cookies.get(cookie, ""))
         scope.setdefault("state", {})["token"] = token
         public = (
-            path
-            in ("/auth/me", "/auth/login", "/auth/logout", "/auth/register", "/health")
+            (path.startswith("/auth/social/") or path in ("/auth/providers","/auth/me", "/auth/login", "/auth/logout", "/auth/register", "/health"))
             and not socket
         )
         target = auth
@@ -244,7 +245,7 @@ def gateway(path, factory):
                 if msg["type"] == "http.disconnect":
                     return
                 body.extend(msg["body"])
-                if len(body) > (8192 if public else 64*1024*1024 if path.endswith("/audio") and "/recordings/" in path else 12000000 if path.endswith("/documents") else 512000):
+                if len(body) > (8192 if public else 64*1024*1024 if path.endswith("/audio") and "/recordings/" in path else 12000000 if path.endswith("/documents") or "/photos/" in path else 512000):
                     return await deny(413)
                 if not msg.get("more_body"):
                     break

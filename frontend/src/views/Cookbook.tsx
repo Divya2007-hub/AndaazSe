@@ -100,6 +100,8 @@ export function EditRecipe({ r }: { r: Recipe }) {
           duration,
           preparation,
           method_notes,
+          changes,
+          directions,
           explanations,
         } = r;
         sessionStorage.setItem(
@@ -115,6 +117,8 @@ export function EditRecipe({ r }: { r: Recipe }) {
             duration,
             preparation,
             method_notes,
+            changes,
+            directions,
             explanations,
           }),
         );

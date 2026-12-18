@@ -242,9 +242,12 @@ const { chromium } = require("playwright");
         if (!text.includes(amount)) throw Error("Missing " + amount);
       if (await p.locator("form.proposal:visible").count())
         throw Error("Visible proposal");
-      await click("Edit sugar");
-      await p.getByRole("dialog").getByLabel("Amount").fill("220");
-      await click("Confirm measurement");
+      await click("Adjust sugar");
+      await p
+        .getByRole("dialog")
+        .getByLabel("Quantity", { exact: true })
+        .fill("220");
+      await click("Apply ingredient");
       await list.getByText("220 g", { exact: true }).waitFor();
       await click("Save Recipe");
       await p.waitForURL("**/recipe/*");
@@ -297,8 +300,34 @@ const { chromium } = require("playwright");
     await field("Family member").fill("Nani");
     await p.getByRole("dialog").getByLabel("Servings").fill("4");
     await field("Cooking duration").fill("40 minutes");
-    await field("Traditional tips").fill("Stir gently and keep the heat low.");
+    await field("Traditional tips").fill(
+      "धीमी आंच पर पकाना। Stir gently and keep the heat low.",
+    );
     await click("Apply changes");
+    await click("Adjust carrots");
+    await p
+      .getByRole("dialog")
+      .getByLabel("Quantity", { exact: true })
+      .fill("2");
+    await p.getByText("Choose your utensil").click();
+    for (const [label, capacity] of [
+      ["Small bowl", "80"],
+      ["Medium bowl", "120"],
+      ["Large bowl", "200"],
+    ]) {
+      await click(label);
+      await p.getByLabel(/Measured capacity per/).fill(capacity);
+      await p
+        .getByText(new RegExp("≈ " + 2 * Number(capacity) + " ml"))
+        .first()
+        .waitFor();
+    }
+    await click("Medium bowl");
+    await p
+      .getByText(/2 × 120 ml ≈ 240 ml/)
+      .first()
+      .waitFor();
+    await click("Apply ingredient");
     await click("Save Recipe");
     await p.waitForURL("**/recipe/*");
     await p
@@ -308,6 +337,15 @@ const { chromium } = require("playwright");
       .waitFor();
     await p
       .getByRole("button", { name: "Download PDF", exact: true })
+      .first()
+      .waitFor();
+    await p.locator(".directions li").first().waitFor();
+    if (
+      /1 kg carrots/i.test(await p.locator(".directions").first().innerText())
+    )
+      throw Error("Saved steps retained the old measurement");
+    await p
+      .getByText(/Medium bowl.*120 ml each/)
       .first()
       .waitFor();
     await shot("recipe");
@@ -413,9 +451,13 @@ const { chromium } = require("playwright");
     }
     console.log("Master commentary passed");
     await shot("review");
-    await click("Edit sugar");
-    await field("Amount").fill("80");
-    await click("Confirm measurement");
+    await click("Adjust sugar");
+    await p
+      .getByRole("dialog")
+      .getByLabel("Quantity", { exact: true })
+      .fill("80");
+    await p.getByRole("dialog").getByLabel("Unit", { exact: true }).fill("g");
+    await click("Apply ingredient");
     await p.getByText("80 g", { exact: true }).first().waitFor();
     await click("Save Recipe");
     await p.waitForURL("**/recipe/*");
@@ -496,15 +538,17 @@ const { chromium } = require("playwright");
     await click("End Recording");
     await p.getByRole("button", { name: "Edit Recipe", exact: true }).waitFor();
     await p
-      .getByText(/Cook until soft/i)
+      .locator(".directions li")
+      .filter({ hasText: /until.*(soft|tender)/i })
       .first()
       .waitFor();
-    await click("Edit carrots");
+    await click("Adjust carrots");
     await p
       .getByRole("dialog")
-      .getByLabel(/Amount/)
+      .getByLabel("Quantity", { exact: true })
       .fill("2");
-    await click("Apply correction");
+    await p.getByRole("dialog").getByLabel("Unit", { exact: true }).fill("kg");
+    await click("Apply ingredient");
     await p.getByText("2 kg", { exact: true }).first().waitFor();
     if (!uploaded)
       throw Error("No recorded bytes received by simulated storage");

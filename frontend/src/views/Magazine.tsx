@@ -20,6 +20,7 @@ import {
   Utensils,
 } from "lucide-react";
 import Flip from "react-pageflip";
+import { photoUrl } from "../components/Recipe";
 import { sections, Export } from "../components/Export";
 import { Start } from "../components/Layout";
 import { api } from "../services/api";
@@ -323,10 +324,14 @@ function Reader({ r, close }: { r: Recipe; close: () => void }) {
       <div key="feature" className={"zFeature variant" + variant}>
         <small>VOL. 01　✳　{r.cuisine || r.category}</small>
         <div className="zDish">
-          {photo ? (
+          {r.photos?.cover || photo ? (
             <img
-              src={"/" + photo + ".webp"}
-              alt="Illustrative serving suggestion"
+              src={
+                r.photos?.cover ? photoUrl(r, "cover") : "/" + photo + ".webp"
+              }
+              alt={
+                r.photos?.cover ? r.title : "Illustrative serving suggestion"
+              }
             />
           ) : (
             <Utensils size="58%" strokeWidth={1} />
@@ -707,8 +712,11 @@ function Thumb({ r }: { r: Recipe }) {
   const { photo, style } = art(r.title);
   return (
     <span style={style} className="zThumb">
-      {photo ? (
-        <img src={"/" + photo + ".webp"} alt="" />
+      {r.photos?.cover || photo ? (
+        <img
+          src={r.photos?.cover ? photoUrl(r, "cover") : "/" + photo + ".webp"}
+          alt=""
+        />
       ) : (
         <Utensils size={20} />
       )}

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { useEffect, useState } from "react";
 import { api } from "../services/api";
 
 export function resetPrivateData() {
@@ -11,6 +12,13 @@ export function resetPrivateData() {
   location.reload();
 }
 export function Account() {
+  const [shown, show] = useState(false),
+    [providers, setProviders] = useState<string[]>([]);
+  useEffect(() => {
+    api<string[]>("/auth/providers")
+      .then(setProviders)
+      .catch(() => setProviders([]));
+  }, []);
   const [register, switchMode] = useState(false),
     [error, fail] = useState(""),
     [busy, lock] = useState(false);
@@ -46,17 +54,36 @@ export function Account() {
             maxLength={48}
           />
         </label>
-        <label>
-          Password
-          <input
-            type="password"
-            required
-            name="password"
-            autoComplete={register ? "new-password" : "current-password"}
-            minLength={15}
-            maxLength={256}
-          />
-        </label>
+        <div>
+          <label htmlFor="account-password">Password</label>
+          <div style={{ position: "relative" }}>
+            <input
+              id="account-password"
+              style={{ paddingRight: 54, width: "100%", margin: 0 }}
+              type={shown ? "text" : "password"}
+              required
+              name="password"
+              autoComplete={register ? "new-password" : "current-password"}
+              minLength={15}
+              maxLength={256}
+            />
+            <button
+              type="button"
+              style={{
+                position: "absolute",
+                right: 3,
+                top: "50%",
+                transform: "translateY(-50%)",
+                width: 44,
+                justifyContent: "center",
+              }}
+              aria-label={shown ? "Hide password" : "Show password"}
+              onClick={() => show(!shown)}
+            >
+              {shown ? <EyeOff /> : <Eye />}
+            </button>
+          </div>
+        </div>
         <small>
           Use at least 15 characters. Keep your password safe. Recovery is
           unavailable.
@@ -68,6 +95,7 @@ export function Account() {
         <button
           type="button"
           onClick={() => {
+            show(false);
             switchMode(!register);
             fail("");
           }}
@@ -75,6 +103,28 @@ export function Account() {
           {register ? "Return to sign in" : "Create account"}
         </button>
       </form>
+      {location.search.includes("signin=failed") && (
+        <p role="alert">Sign-in didn’t finish. Please try again.</p>
+      )}
+      {providers.map((key) => (
+        <a
+          key={key}
+          className="btn outline"
+          href={
+            "/api/auth/social/" +
+            key +
+            "?destination=" +
+            encodeURIComponent(location.pathname)
+          }
+        >
+          Continue with{" "}
+          {key === "github"
+            ? "GitHub"
+            : key === "google"
+              ? "Google"
+              : "Microsoft"}
+        </a>
+      ))}
     </section>
   );
 }

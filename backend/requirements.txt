@@ -66,3 +66,5 @@ websockets==17.4
 wrapt==2.5.2
 yarl==1.25.1
 boto3[crt]==1.45.2
+
+pillow==13.0.0

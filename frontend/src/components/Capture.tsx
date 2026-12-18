@@ -1,7 +1,7 @@
 import { useBlocker } from "react-router-dom";
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { Mic, Square, Languages, ChevronDown } from "lucide-react";
-import { StudioTitle, StudioStatus, Orb } from "./StudioArt";
+import { Recorder, StudioStatus } from "./StudioArt";
 import { api } from "../services/api";
 import { AmazonSpeech } from "../services/transcribe";
 import { BrowserSpeech, type Transcriber } from "../services/speech";
@@ -75,6 +75,150 @@ export default function Capture({
   drain.current = async () => {
     await t.flush();
   };
+  const [paused, setPaused] = useState(false),
+    [switching, setSwitching] = useState(false);
+  const clock = useRef({ since: 0, accumulated: 0 });
+  function recordedMs() {
+    const { since, accumulated } = clock.current;
+    return accumulated + (since ? performance.now() - since : 0);
+  }
+  function listen(
+    stream: MediaStream,
+    registration: Promise<unknown>,
+    prepared: AudioContext | undefined,
+    offset: number,
+  ) {
+    const engine = (speech.current =
+      mode === "amazon"
+        ? new AmazonSpeech(
+            t.base + "/audio/" + rid.current,
+            stream.getAudioTracks()[0],
+            report,
+            registration,
+            prepared,
+          )
+        : new BrowserSpeech());
+    report(mode === "amazon" ? "Connecting" : "Browser speech");
+    if (!engine.supported)
+      throw Error("Browser speech unavailable. Choose Amazon Transcribe.");
+    engine.start(
+      language,
+      hear,
+      (
+        text: string,
+        meta?: { start_seconds?: number; end_seconds?: number },
+      ) => {
+        if (mounted.current && text.trim()) {
+          received.current = true;
+          t.add(
+            text,
+            "speech",
+            rid.current,
+            meta && {
+              ...meta,
+              start_seconds:
+                meta.start_seconds == null
+                  ? undefined
+                  : Math.min(900, meta.start_seconds + offset),
+              end_seconds:
+                meta.end_seconds == null
+                  ? undefined
+                  : Math.min(900, meta.end_seconds + offset),
+            },
+          );
+        }
+      },
+      (reason) => {
+        if (!mounted.current) return;
+        failed.current = true;
+        const message =
+          mode === "browser"
+            ? "Browser speech recognition was interrupted. Check browser permissions and your connection."
+            : /credential|expired|invalidclienttoken|unrecognizedclient|accessdenied|loginrefresh/i.test(
+                  reason,
+                )
+              ? "Cloud speech is unavailable. The app owner needs to sign in to AWS again or check access."
+              : /capture/i.test(reason)
+                ? "We couldn’t process microphone audio for live speech."
+                : /timeout/i.test(reason)
+                  ? "The last words didn’t arrive in time. Check your transcript for gaps."
+                  : "Live transcription lost its connection. Check your network and try again.";
+        fail(
+          message +
+            (mode === "amazon"
+              ? " For a new recording, you can choose Use browser speech under Recording options & privacy."
+              : ""),
+        );
+      },
+    );
+  }
+  async function togglePause() {
+    const recorder = rec.current;
+    if (!recorder || switching || stopping.current) return;
+    setSwitching(true);
+    try {
+      if (recorder.state === "recording") {
+        if (recordedMs() >= 900000) {
+          void end();
+          return;
+        }
+        recorder.pause();
+        clock.current = { accumulated: recordedMs(), since: 0 };
+        setPaused(true);
+        recorder.stream
+          .getAudioTracks()
+          .forEach((track) => (track.enabled = false));
+        const old = speech.current;
+        speech.current = null;
+        await old?.stop();
+        await api(path(), "PUT", {
+          status: "paused",
+          consent: true,
+          language,
+          active_seconds: Math.min(900, clock.current.accumulated / 1000),
+        });
+      } else if (recorder.state === "paused") {
+        const prepared =
+          mode === "amazon" ? await AmazonSpeech.prepare() : undefined;
+        try {
+          await api(path(), "PUT", {
+            status: "active",
+            consent: true,
+            language,
+          });
+          if (!mounted.current || stopping.current) {
+            await prepared?.close();
+            return;
+          }
+          failed.current = false;
+          fail("");
+          hear("");
+          silence(false);
+          listen(
+            recorder.stream,
+            Promise.resolve(),
+            prepared,
+            clock.current.accumulated / 1000,
+          );
+          recorder.stream
+            .getAudioTracks()
+            .forEach((track) => (track.enabled = true));
+          recorder.resume();
+          clock.current.since = performance.now();
+          setPaused(false);
+        } catch (e) {
+          await prepared?.close();
+          throw e;
+        }
+      }
+    } catch {
+      fail(
+        "Recording paused. Check your connection, then resume or end the recording.",
+      );
+    } finally {
+      setSwitching(false);
+    }
+  }
   async function begin() {
     setStage("Opening your microphone");
     fail("");
@@ -141,6 +285,8 @@ export default function Capture({
       tick(0);
       silence(false);
       hear("");
+      setPaused(false);
+      clock.current = { since: performance.now(), accumulated: 0 };
       const start = Date.now();
       const ctx = (audio.current = new AudioContext());
       const meter = ctx.createAnalyser();
@@ -150,61 +296,15 @@ export default function Capture({
       const samples = new Uint8Array(meter.fftSize);
       let last = start;
       interval.current = window.setInterval(() => {
+        if (recorder.state !== "recording") return;
         meter.getByteTimeDomainData(samples);
         if (samples.some((x) => Math.abs(x - 128) > 6)) last = Date.now();
         silence(Date.now() - last > 3000);
-        const seconds = Math.floor((Date.now() - start) / 1000);
+        const seconds = Math.min(900, Math.floor(recordedMs() / 1000));
         tick(seconds);
-        if (seconds >= 600) void end();
+        if (seconds >= 900) void end();
       }, 500);
-      const engine = (speech.current =
-        mode === "amazon"
-          ? new AmazonSpeech(
-              t.base + "/audio/" + rid.current,
-              stream.getAudioTracks()[0],
-              report,
-              registration,
-              prepared,
-            )
-          : new BrowserSpeech());
-      report(mode === "amazon" ? "Connecting" : "Browser speech");
-      if (!engine.supported)
-        throw Error("Browser speech unavailable. Choose Amazon Transcribe.");
-      engine.start(
-        language,
-        hear,
-        (
-          text: string,
-          meta?: { start_seconds?: number; end_seconds?: number },
-        ) => {
-          if (mounted.current && text.trim()) {
-            received.current = true;
-            t.add(text, "speech", rid.current, meta);
-          }
-        },
-        (reason) => {
-          if (!mounted.current) return;
-          failed.current = true;
-          const message =
-            mode === "browser"
-              ? "Browser speech recognition was interrupted. Check browser permissions and your connection."
-              : /credential|expired|invalidclienttoken|unrecognizedclient|accessdenied|loginrefresh/i.test(
-                    reason,
-                  )
-                ? "Cloud speech is unavailable. The app owner needs to sign in to AWS again or check access."
-                : /capture/i.test(reason)
-                  ? "We couldn’t process microphone audio for live speech."
-                  : /timeout/i.test(reason)
-                    ? "The last words didn’t arrive in time. Check your transcript for gaps."
-                    : "Live transcription lost its connection. Check your network and try again.";
-          fail(
-            message +
-              (mode === "amazon"
-                ? " For a new recording, you can choose Use browser speech under Recording options & privacy."
-                : ""),
-          );
-        },
-      );
+      listen(stream, registration, prepared, 0);
       await registration;
     } catch (e) {
       void speech.current?.stop(true);
@@ -237,14 +337,15 @@ export default function Capture({
     stopping.current = true;
     try {
       const recorder = rec.current;
-      if (recorder && speech.current) {
+      if (recorder && (speech.current || recorder.state !== "inactive")) {
         setStage("Finishing the recording");
         const stopped = new Promise<void>(
           (resolve) => (recorder.onstop = () => resolve()),
         );
         const running = recorder.state !== "inactive";
+        clock.current = { since: 0, accumulated: recordedMs() };
         if (running) recorder.stop();
-        const finalSpeech = speech.current.stop();
+        const finalSpeech = speech.current?.stop();
         speech.current = null;
         if (running) await stopped;
         release();
@@ -271,6 +372,7 @@ export default function Capture({
       if (recorder) {
         await api(path(), "PUT", {
           status: "finished",
+          active_seconds: Math.min(900, recordedMs() / 1000),
           consent: true,
           language,
         });
@@ -308,65 +410,85 @@ export default function Capture({
   const stopped = !!rec.current && !active;
   const seconds = active || stopped ? elapsed : 0;
   return (
-    <article className={"studioSpread" + (active ? " onAir" : "")}>
-      <div className="voiceStage">
-        <StudioTitle />
-        <Orb meter={active ? analyser.current : null}>
-          <button
-            className="voiceMic"
-            type="button"
-            aria-label={
-              active
-                ? "Stop microphone"
-                : stopped
-                  ? "Retry audio save"
-                  : "Start microphone"
-            }
-            disabled={mode === "demo" || (!active && !stopped && !consent)}
-            onClick={active || stopped ? end : begin}
-          >
-            {active ? (
-              <Square fill="currentColor" size={40} />
-            ) : (
-              <Mic size={52} strokeWidth={2.3} />
-            )}
-          </button>
-        </Orb>{" "}
-        <div className="voiceReadout">
-          <div role="status" className="voiceState">
-            {active
-              ? failed.current
+    <article className={"studioSpread" + (active && !paused ? " onAir" : "")}>
+      <h1>
+        {paused && active
+          ? "Recording paused"
+          : active
+            ? "Recording your recipe"
+            : "Record a recipe"}
+      </h1>
+      <Recorder
+        meter={active && !paused ? analyser.current : null}
+        seconds={seconds}
+        status={
+          active
+            ? paused
+              ? "Paused"
+              : failed.current
                 ? "Recording audio only"
                 : "Recording"
-              : stopped
-                ? "Stopped"
-                : mode === "demo"
-                  ? "Sample recipe"
-                  : "Standby"}
-          </div>
-          <div role="timer" className="voiceClock">
-            {String(Math.floor(seconds / 60)).padStart(2, "0")}:
-            {String(seconds % 60).padStart(2, "0")}
-            <span> / 10:00</span>
-          </div>
-        </div>
-      </div>
+            : stopped
+              ? "Stopped"
+              : mode === "demo"
+                ? "Sample recipe"
+                : "Standby"
+        }
+      >
+        {active || rec.current ? (
+          <>
+            {active && (
+              <button
+                type="button"
+                className="btn outline"
+                disabled={switching}
+                onClick={togglePause}
+              >
+                {paused ? "Resume" : "Pause"}
+              </button>
+            )}
+            <button className="voiceAction" disabled={switching} onClick={end}>
+              <Square />
+              {active ? "End Recording" : "Retry finishing"}
+            </button>
+          </>
+        ) : mode === "demo" ? (
+          <button
+            className="voiceAction"
+            onClick={() => {
+              t.add(
+                "Sabse pehle do katori gajar le lo. Ab ismein do chamach ghee daalenge. Thodi si chini daal dena. Isko achhe se bhun lo. Jab gajar soft ho jaye tab doodh daalna. Phir isko pakne dena jab tak doodh achhe se reduce na ho jaye.",
+                "typed",
+              );
+              void end();
+            }}
+          >
+            Try the sample
+          </button>
+        ) : (
+          <button className="voiceAction" disabled={!consent} onClick={begin}>
+            <Mic size={36} /> Start Recording
+          </button>
+        )}
+      </Recorder>
       <div ref={desk} className="voiceDesk">
         {blocker.state === "blocked" && (
           <p role="alert">
             Please finish the recording before leaving this page.
           </p>
         )}
-        {!active && !stopped && <h2>Session setup</h2>}
+        {stopped && <p>Recording stopped. Your audio is ready to save.</p>}
         {active && (
           <p role="status" className="voicePrompt">
-            {failed.current
-              ? "Live transcription stopped. End Recording when you’re ready."
-              : quiet
-                ? "Still listening. Continue whenever you’re ready."
-                : status === "Connecting"
-                  ? "Connecting to the speech service…"
-                  : "Listening to your recipe… Pause whenever you like."}
+            {paused
+              ? "Paused. Your timer and audio are on hold."
+              : failed.current
+                ? "Live transcription stopped. End Recording when you’re ready."
+                : quiet
+                  ? "Still listening. Continue whenever you’re ready."
+                  : status === "Connecting"
+                    ? "Connecting to the speech service…"
+                    : "Listening to your recipe… Pause whenever you like."}
           </p>
         )}
         <fieldset hidden={active || !!rec.current}>
@@ -436,36 +558,10 @@ export default function Capture({
             <span>Save my original audio privately online (optional)</span>
           </label>
         )}
-        {active || rec.current ? (
-          <>
-            {!active && <p>Recording stopped. Your audio is ready to save.</p>}
-            <button className="voiceAction" onClick={end}>
-              <Square />
-              {active ? "End Recording" : "Retry finishing"}
-            </button>
-          </>
-        ) : mode === "demo" ? (
-          <button
-            className="voiceAction"
-            onClick={() => {
-              t.add(
-                "Sabse pehle do katori gajar le lo. Ab ismein do chamach ghee daalenge. Thodi si chini daal dena. Isko achhe se bhun lo. Jab gajar soft ho jaye tab doodh daalna. Phir isko pakne dena jab tak doodh achhe se reduce na ho jaye.",
-                "typed",
-              );
-              void end();
-            }}
-          >
-            Try the sample
-          </button>
-        ) : (
-          <button className="voiceAction" disabled={!consent} onClick={begin}>
-            <Mic size={36} /> Start Recording
-          </button>
-        )}
         {(error || t.error) && <p role="alert">{error || t.error}</p>}
         {!active && !rec.current && mode !== "demo" && (
           <p className="voiceLimit">
-            {!consent && "Agree to recording to start. "}Up to 10 minutes per
+            {!consent && "Agree to recording to start. "}Up to 15 minutes per
             recording.
           </p>
         )}

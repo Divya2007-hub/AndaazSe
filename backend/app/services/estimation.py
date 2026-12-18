@@ -42,13 +42,15 @@ def weighted(rows):
 
 def rank(refs, dish, names, stages, region="", servings=None):
     name = (dish or "").casefold()
+    # A translated gloss in a generated title should not hide an exact catalog alias.
+    titles = {name, re.sub(r"\s*\([^()]*\)\s*$", "", name).strip()}
     methods = set(" ".join(stages).lower().split())
     ranked = []
     # Shared staples are weaker dish evidence than distinctive ingredients.
     dishes = {n: {r.dish for r in refs if n in r.ingredients} for n in names}
     for r in refs:
         overlap = names.intersection(r.ingredients)
-        match = name in [x.casefold() for x in [r.dish, *r.aliases]]
+        match = bool(titles.intersection(x.casefold() for x in [r.dish, *r.aliases]))
         points = dict(
             dish=50 if match else 0,
             main=24 if r.main in names else 0,
@@ -79,7 +81,7 @@ def choose(ranked, names, dish):
     if (
         len(names) >= 2
         and names <= {r.main, "water", "salt"}
-        and set(r.ingredients) - names - {"water", "salt"}
+        and set(r.ingredients) - names - {"water", "salt", r.main + " packets"}
     ):
         return None
     if not points["main"] or best - runner < 7:
@@ -186,7 +188,7 @@ def project(state, refs, settings, profile, unknown):
         if not (
             d["ingredient"] in packet_counts
             and not d.get("quantity")
-            and not re.search(r"more|another|और|aur ", d["phrase"], re.I)
+            and not re.search(r"more|another|और|aur ", d["phrase"], re.IGNORECASE)
         )
     ]
     directions = [
@@ -197,6 +199,12 @@ def project(state, refs, settings, profile, unknown):
     names.update(r["ingredient"] for r in directions)
     title = ctx["dish"]
     announced = conversation.get("announcements", [])
+    if title and conversation.get("dish") and announced:
+        # The streaming parser can retain introductory articles and adjectives.
+        # Prefer the complete title when it only removes a spoken lead-in.
+        normalized = re.sub(r"^(?:a |an |the |homemade )+", "", title.casefold())
+        if normalized == conversation["dish"].casefold():
+            title = conversation["dish"]
     matches = [
         (len(alias), ref.dish)
         for ref in refs
@@ -221,6 +229,15 @@ def project(state, refs, settings, profile, unknown):
         and r.validation == "validated"
         and r.provenance == "published"
     }
+    # A package name alone is not a technique. Prefer an evidenced variant
+    # when an announcement contains only a generic product alias.
+    if len(techniques) == 1 and matches and not title:
+        technique = next(iter(techniques))
+        if any(
+            ref.dish == technique and ref.main.startswith(max(matches)[1].casefold())
+            for ref in refs
+        ):
+            matches = []
     if (
         len(techniques) == 1
         and not matches
@@ -228,7 +245,7 @@ def project(state, refs, settings, profile, unknown):
         and not conversation.get("dish")
     ):
         title = next(iter(techniques))
-    elif matches:
+    elif matches and not title:
         title = max(matches)[1]
     elif conversation.get("dish") and (
         not title or title.casefold() in {"halwa", "हलवा"}
@@ -242,7 +259,12 @@ def project(state, refs, settings, profile, unknown):
         or title == r.dish
     ]
     ranked = rank(
-        [ref for ref in refs if not ref.stage_for],
+        [
+            ref
+            for ref in refs
+            if not ref.stage_for
+            and (not ref.requires or set(ref.requires) <= names or title == ref.dish)
+        ],
         title,
         names,
         ctx["stages"],
@@ -298,6 +320,20 @@ def project(state, refs, settings, profile, unknown):
                 "ingredients": {k: v for k, v in ref.ingredients.items() if k != omit},
             }
         )
+    portions = None
+    if (
+        conversation.get("model")
+        and refs_for_dish
+        and not confirmed
+        and not any(d.get("quantity") for d in directions + explicit)
+    ):
+        from .final import spoken_overview
+
+        portions = (
+            spoken_overview(conversation.get("lines", [])).get("servings")
+            or settings.get("servings")
+            or 1
+        )
     recommendations, issues = compare(
         refs_for_dish,
         confirmed,
@@ -305,6 +341,7 @@ def project(state, refs, settings, profile, unknown):
         settings.get("variant", "standard"),
         settings.get("method", ""),
         settings.get("adjustments"),
+        portions=portions,
     )
     # Only explicitly compatible sub-recipes may supply a missing measure.
     # Keep different stages separate and prefer direct evidence for the dish.
@@ -322,7 +359,10 @@ def project(state, refs, settings, profile, unknown):
         for name, target in recommendations.items():
             if ref.id in target["reference_ids"] and name in ref.display_units:
                 target["display_unit"] = ref.display_units[name]
-            if ref.cooking_liquid == name:
+            if ref.cooking_liquid == name and (
+                ref.id in target["reference_ids"] or target["dish"] != dish
+            ):
+                target["technique"] = ref.method_group
                 target["liquid_note"] = ref.liquid_note
     for n in recommendations:
         row(n)
@@ -358,7 +398,9 @@ def project(state, refs, settings, profile, unknown):
             data["incompatible"] = True
             data["reference"] = None
     small = {
-        p["id"] for p in pending if re.search(r"thod[ai]|little|थोड़", p["phrase"], re.I)
+        p["id"]
+        for p in pending
+        if re.search(r"thod[ai]|little|थोड़", p["phrase"], re.IGNORECASE)
     }
     for p in pending:
         name = canonical(p["ingredient"]) if p["ingredient"] else ""
@@ -401,7 +443,8 @@ def project(state, refs, settings, profile, unknown):
                 calibration=source.split()[-1] if personal else None,
             )
         elif target and (
-            not DEMO_PRIOR or re.search(r"thod[ai]|little|थोड़", p["phrase"], re.I)
+            not DEMO_PRIOR
+            or re.search(r"thod[ai]|little|थोड़", p["phrase"], re.IGNORECASE)
         ):
             unallocated = [key for key in data["unknown"] if key not in direct]
             a, b = map(D, data["remaining"])
@@ -460,11 +503,31 @@ def project(state, refs, settings, profile, unknown):
                         )
         estimates[p["id"]] = estimate
     batch = summarize(state, directions, ledger, unknown, estimates)
+    from .batch import finish_batch
+
+    finish_batch(batch, conversation, portions)
+    resolved = {
+        pid: item
+        for item in batch["items"]
+        if item["estimated"] and item["note"].startswith("Suggested ratio")
+        for pid in item["ids"]
+    }
+    details = variables(state, directions, estimates, ledger)
+    for detail in details:
+        item = resolved.get(detail["id"])
+        if item and not detail["quantity"]:
+            detail.update(
+                quantity=item["quantity"],
+                unit=item["unit"],
+                status="INFERRED",
+                explanation=item["note"],
+                evidence=["conversation ratio"],
+            )
     batch["covered"].extend(covered)
     return dict(
         dish=dish,
         batch=batch,
-        variables=variables(state, directions, estimates, ledger),
+        variables=details,
         issues=issues,
         main=main,
         ledger=ledger,

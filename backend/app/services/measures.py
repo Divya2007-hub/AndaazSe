@@ -26,7 +26,7 @@ MEASURES = {
 
 
 def canonical(name):
-    value = name.strip().casefold()
+    value = name.strip().casefold().removeprefix("the ").strip()
     return {
         "atta": "wheat flour",
         "besan": "gram flour",

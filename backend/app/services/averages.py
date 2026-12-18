@@ -10,7 +10,16 @@ def fmt(n):
     return format(round(D(n), 6), "f").rstrip("0").rstrip(".") or "0"
 
 
-def compare(refs, confirmed, units, variant="standard", method="", preferences=None):
+def compare(
+    refs,
+    confirmed,
+    units,
+    variant="standard",
+    method="",
+    preferences=None,
+    *,
+    portions=None,
+):
     if not refs:
         return {}, {}
     dish = refs[0].dish
@@ -74,6 +83,11 @@ def compare(refs, confirmed, units, variant="standard", method="", preferences=N
                         continue
                     ratios.append(confirmed[a] / v)
                     bases.append(f"{a} {confirmed[a]} {unit} ÷ {v} {unit} ({raw})")
+                if not ratios and portions and r.servings and not anchors:
+                    ratios.append(D(portions) / r.servings)
+                    bases.append(
+                        f"{portions} serving(s) ÷ {r.servings} reference serving(s)"
+                    )
                 if not ratios:
                     reason = "No compatible confirmed anchor"
                 elif max(ratios) > min(ratios) * D("1.10"):

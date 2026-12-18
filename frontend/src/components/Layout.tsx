@@ -1,5 +1,19 @@
-import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
-import { Menu, X, ArrowUpRight, BookOpen, ArrowLeft, ArrowRight } from "lucide-react";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+} from "react-router-dom";
+import {
+  Menu,
+  X,
+  ArrowUpRight,
+  BookOpen,
+  ArrowLeft,
+  ArrowRight,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Account, resetPrivateData } from "./Account";
 import { api } from "../services/api";
@@ -32,20 +46,30 @@ function PageControls() {
         return at < 0 ? { keys: [key], index: 0 } : { keys, index: at };
       }
       if (action === "REPLACE") {
-        return { keys: keys.map((k, i) => i === index ? key : k), index };
+        return { keys: keys.map((k, i) => (i === index ? key : k)), index };
       }
       return { keys: [...keys.slice(0, index + 1), key], index: index + 1 };
     });
   }, [key, action]);
   const forward = trail.index < trail.keys.length - 1;
   if (pathname === "/" && !forward) return null;
-  const parent = pathname.startsWith("/recipe/") ? "/cookbook"
-    : pathname.startsWith("/studio/") ? "/studio"
-    : pathname.startsWith("/review/") ? pathname.replace("/review/", "/studio/") : "/";
+  const parent = pathname.startsWith("/recipe/")
+    ? "/cookbook"
+    : pathname.startsWith("/studio/")
+      ? "/studio"
+      : pathname.startsWith("/review/")
+        ? pathname.replace("/review/", "/studio/")
+        : "/";
   return (
-    <div className="wrap pageControls" role="navigation" aria-label="Page navigation">
-      <button disabled={trail.index === 0 && pathname === "/"}
-        onClick={() => trail.index ? go(-1) : go(parent, { replace: true })}>
+    <div
+      className="wrap pageControls"
+      role="navigation"
+      aria-label="Page navigation"
+    >
+      <button
+        disabled={trail.index === 0 && pathname === "/"}
+        onClick={() => (trail.index ? go(-1) : go(parent, { replace: true }))}
+      >
         <ArrowLeft size={19} /> Back
       </button>
       <button disabled={!forward} onClick={() => go(1)}>
@@ -58,6 +82,11 @@ function PageControls() {
 export function Layout() {
   const [user, setUser] = useState<string | null>();
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("signin") === "ok") {
+      history.replaceState(history.state, "", window.location.pathname);
+      resetPrivateData();
+      return;
+    }
     api<{ name: string | null }>("/auth/me")
       .then((r) => setUser(r.name))
       .catch(() => setUser(null));

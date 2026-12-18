@@ -66,6 +66,17 @@ export function Timeline({ s }: { s: State }) {
   );
 }
 export function Archive() {
+  const [clips, load] = useState<Record<string, string[]>>({});
+  async function list(id: string) {
+    try {
+      const { recordings } = await api<{ recordings: { id: string }[] }>(
+        "/sessions/" + id + "/capture",
+      );
+      load((old) => ({ ...old, [id]: recordings.map((r) => r.id) }));
+    } catch (e) {
+      fail(String(e));
+    }
+  }
   const [items, set] = useState<string[]>([]),
     [error, fail] = useState("");
   return (
@@ -82,6 +93,29 @@ export function Archive() {
       {items.map((id, i) => (
         <div key={id} className="paper">
           <a href={"/studio/" + id}>Open recording {i + 1}</a>{" "}
+          <button onClick={() => list(id)}>Manage recordings</button>
+          {clips[id]?.length === 0 && <p>No recordings left</p>}
+          {clips[id]?.map((rid, n) => (
+            <button
+              key={rid}
+              onClick={async () => {
+                if (
+                  !confirm(
+                    "Delete this recording permanently? The recipe and transcript will stay.",
+                  )
+                )
+                  return;
+                try {
+                  await api("/sessions/" + id + "/recordings/" + rid, "DELETE");
+                  await list(id);
+                } catch (e) {
+                  fail(String(e));
+                }
+              }}
+            >
+              Delete recording {n + 1}
+            </button>
+          ))}
           <button
             onClick={async () => {
               try {
@@ -97,6 +131,7 @@ export function Archive() {
                 ) {
                   for (const r of recordings)
                     await api(base + "/recordings/" + r.id, "DELETE");
+                  await list(id);
                   alert("Recording data deleted");
                 }
               } catch (e) {

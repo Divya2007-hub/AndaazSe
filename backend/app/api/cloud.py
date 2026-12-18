@@ -90,6 +90,8 @@ def cloud_routes(cloud, read):
                     return
                 if not data or len(data) > 6400 or len(data) % 2:
                     raise ValueError("Invalid PCM")
+                if count + len(data) > int(duration*32000):
+                    raise ValueError("Recording limit reached")
                 count += len(data)
                 if count > 32000 * (time.monotonic() - started + 2):
                     raise ValueError("Excess audio")
@@ -108,7 +110,7 @@ def cloud_routes(cloud, read):
         try:
             duration = cloud.reserve(sid, "streams")
             cloud.flag(sid, "Transcribe", "Processing")
-            await asyncio.wait_for(stream(language, chunks(), send), duration)
+            await asyncio.wait_for(stream(language, chunks(), send), duration + 12)
         except WebSocketDisconnect:
             cloud.flag(sid, "Transcribe", "Disconnected")
         except Exception as exc:

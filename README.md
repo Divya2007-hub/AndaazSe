@@ -69,6 +69,14 @@ Open the [recording studio](http://127.0.0.1:5173/studio), create a local accoun
 
 The demo supplies sample transcript text. It exercises recipe extraction, arithmetic, storage and export. It does not test your microphone or Amazon Transcribe.
 
+## Recording and editing
+
+Pause and resume within one recording. The 15-minute limit counts active audio only. Pause closes the speech stream. Resume opens another stream and keeps previous audio in the recording. Use **My recordings** to delete a clip while keeping the recipe and transcript.
+
+During review, select the ingredient artwork to edit a name, quantity, unit, photo or utensil. You can accept or reject suggested measurements. Personal calibrations are specific to a selected profile. Recipe and ingredient photos save immediately in your account. Save Recipe commits other edits to the cookbook. Downloads use the current review.
+
+See [social sign-in setup](docs/social-sign-in.md) to enable Google, GitHub or Microsoft.
+
 ## Real recording and model options
 
 Configure the backend in an untracked `.env` file and restart it in a fresh terminal so the demo overrides no longer apply. Keep credentials out of frontend variables and Git.

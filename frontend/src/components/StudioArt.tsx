@@ -4,85 +4,73 @@ import "@fontsource/anton/latin-400.css";
 import "@fontsource/caveat/latin-700.css";
 import "../studio.css";
 
-export function StudioTitle() {
-  return (
-    <div className="voiceTitle">
-      <div className="vkLabel">
-        <AudioLines aria-hidden />
-        The Voice Kitchen
-      </div>
-      <h1>
-        LESS TYPING.
-        <br />
-        <span>MORE TALKING.</span>
-      </h1>
-      <p>Turn your kitchen conversations into recipes.</p>
-    </div>
-  );
-}
-
-export function Orb({
+export function Recorder({
   children,
-  meter,
+  status = "Ready",
+  seconds = 0,
+  meter = null,
 }: {
   children: React.ReactNode;
+  status?: string;
+  seconds?: number;
   meter?: AnalyserNode | null;
 }) {
   return (
-    <div className="orbField">
-      <svg
-        className="orbMesh"
-        aria-hidden
-        viewBox="0 0 720 240"
-        preserveAspectRatio="none"
-      >
-        {Array.from({ length: 21 }, (_, i) => (
-          <path
-            key={i}
-            d={`M-10 ${101 + i * 2} C130 ${50 + 7 * i},170 ${270 - 10 * i},360 120 S590 ${-20 + 12 * i},730 ${120 - i}`}
-          />
-        ))}
-      </svg>
-      <Waveform meter={meter ?? null} />
-      <div className="orbHalo">{children}</div>
+    <div className="counterScene">
+      <div className="counterStill" aria-hidden="true">
+        <div className="teaCloth" />
+        <img className="counterTea" src="/chai.webp" alt="" />
+        <img className="counterSprig" src="/sprig.svg" alt="" />
+        <img className="counterPepper" src="/chilli.webp" alt="" />
+        <img className="counterLime" src="/lime.webp" alt="" />
+      </div>
+      <div className="counterDevice">
+        <div className="deckFace">
+          <div className="deckSpeaker" aria-hidden>
+            <div />
+            <span>Andaaz Se</span>
+          </div>
+          <div className="deckScreen">
+            <div className="deckStatus" role="status">
+              <i />
+              {status}
+            </div>
+            <div className="deckTime" role="timer">
+              {String(Math.floor(seconds / 60)).padStart(2, "0")}:
+              {String(seconds % 60).padStart(2, "0")}
+              <span> / 15:00</span>
+            </div>
+            <Waveform meter={meter} />
+          </div>
+        </div>
+        <div className="deckKeys">{children}</div>
+      </div>
     </div>
   );
 }
 
 export function StudioStatus({ stage }: { stage: string }) {
-  const opening = stage.startsWith("Opening");
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    panel.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    panel.current?.scrollIntoView({ block: "nearest" });
   }, []);
   return (
-    <div ref={panel} className="studioStatus" role="status">
-      <div className="vkLabel">
-        <AudioLines aria-hidden />
-        The Voice Kitchen
-      </div>
-      {!opening && (
-        <div className="signalToText" aria-hidden>
-          {[32, 68, 45, 92, 26, 60].map((height, i) => (
-            <i key={i} style={{ height, animationDelay: i * 0.07 + "s" }} />
-          ))}
-        </div>
-      )}
+    <div className="studioStatus" ref={panel} role="status">
+      <AudioLines aria-hidden size={42} />
       <h2 key={stage}>{stage}</h2>
-      {opening && <p>Allow microphone access when prompted.</p>}
+      {stage.startsWith("Opening") && (
+        <p>Allow microphone access when prompted.</p>
+      )}
     </div>
   );
 }
-
 export function Waveform({ meter }: { meter: AnalyserNode | null }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const el = canvas.current;
     const ctx = el?.getContext("2d");
     if (!meter || !el || !ctx) return;
-    const color = ctx.createLinearGradient(0, 0, 600, 0);
-    color.addColorStop(0, "#c8b9ff");
-    color.addColorStop(1, "#ff7849");
+    const color = getComputedStyle(el).getPropertyValue("--leaf").trim();
     const data = new Float32Array(meter.fftSize);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0,

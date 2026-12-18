@@ -87,6 +87,14 @@ def summarize(state, directions, ledger, unknown, estimates):
                 for i in items
                 if i.get("quantity") and metric(i["quantity"], i["unit"])[1] == unit
             ]
+            spoken_total = sum(
+                (
+                    metric(i["quantity"], i["unit"])[0]
+                    for i in relevant
+                    if not i["estimated"]
+                ),
+                D(0),
+            )
             suggested = any(i["estimated"] for i in relevant)
             value = fmt(total) if total else None
             note = ""
@@ -137,6 +145,7 @@ def summarize(state, directions, ledger, unknown, estimates):
                     "quantity": value,
                     "unit": unit,
                     "estimated": suggested,
+                    "spoken_quantity": fmt(spoken_total) if spoken_total else None,
                     "note": note,
                     "phrase": " ".join(i.get("phrase", "") for i in vague),
                     "ids": [i["id"] for i in relevant + vague if i.get("id")],
@@ -207,3 +216,60 @@ def summarize(state, directions, ledger, unknown, estimates):
             )
         )
     return {"items": result, "optional": missing, "covered": reviewable}
+
+
+def finish_batch(batch, conversation, portions):
+    """Apply technique ratios only to unresolved rows with one explicit, compatible anchor."""
+    items = batch["items"]
+    groups = {}
+    for item in items:
+        groups.setdefault(item["ingredient"], []).append(item)
+        if portions and item["estimated"] and item["quantity"]:
+            item["note"] = (
+                f"Reference batch for {portions} {'serving' if portions == 1 else 'servings'}. Check the serving size. "
+                + item["note"]
+            )
+    candidates = {}
+    for rule in conversation.get("ratios", []):
+        fields = rule.split("|", 3)
+        if len(fields) != 4:
+            continue
+        target, anchor, factor, reason = (x.strip() for x in fields)
+        target, anchor = canonical(target), canonical(anchor)
+        if (
+            len(groups.get(target, [])) != 1
+            or len(groups.get(anchor, [])) != 1
+            or not re.fullmatch(r"[0-9]{1,3}(?:[.][0-9]{1,6})?", factor)
+            or not 0 < D(factor) <= 100
+            or not 8 <= len(reason) <= 220
+        ):
+            continue
+        base, row = groups[anchor][0], groups[target][0]
+        if (
+            row["quantity"]
+            or not base["spoken_quantity"]
+            or base["estimated"]
+            or base["unit"] not in {"g", "ml", "cup", "tbsp", "tsp", "bowl"}
+            or re.search(r"to taste|स्वाद|as needed", row["phrase"], re.IGNORECASE)
+        ):
+            continue
+        value = D(base["spoken_quantity"]) * D(factor)
+        if D("0.01") <= value <= 100000:
+            candidates.setdefault(target, set()).add((value, base["unit"], reason))
+    for target, choices in candidates.items():
+        if len(choices) == 1:
+            value, unit, reason = choices.pop()
+            groups[target][0].update(
+                quantity=practical(value, unit),
+                unit=unit,
+                estimated=True,
+                note="Suggested ratio · " + reason,
+            )
+    for item in items:
+        item["status"] = (
+            "NEEDS_CONFIRMATION"
+            if not item["quantity"]
+            else "INFERRED"
+            if item["estimated"]
+            else "CONFIRMED"
+        )

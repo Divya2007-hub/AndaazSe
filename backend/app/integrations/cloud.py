@@ -72,7 +72,7 @@ class Cloud:
         self.active = set()
         self.uploading = set()
         self.limits = dict(
-            seconds=limit("CLOUD_SECONDS", 600),
+            seconds=limit("CLOUD_SECONDS", 900),
             calls=30,
         )
         with self.db() as db:
@@ -142,8 +142,8 @@ class Cloud:
                 "SELECT session,started,calls,input_tokens,output_tokens,audio_bytes,streams FROM usage_log WHERE session=?",
                 (key,),
             ).fetchone()
-            remaining = self.limits["seconds"] - (now - row["started"])
-            maximum = 8 if kind == "streams" else self.limits[kind]
+            remaining = self.limits["seconds"] - row["audio_bytes"] / 32000 if kind == "streams" else self.limits["seconds"]
+            maximum = 90 if kind == "streams" else self.limits[kind]
             if remaining <= 0 or row[kind] >= maximum:
                 raise RuntimeError("Session limit reached")
             db.execute(f"UPDATE usage_log SET {kind}={kind}+1 WHERE session=?", (key,))

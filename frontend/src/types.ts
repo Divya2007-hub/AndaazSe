@@ -30,6 +30,8 @@ export type Proposal = {
 };
 export type State = {
   reconciliation?: {
+    overview?: Partial<Recipe>;
+    questions?: string[];
     method: { id: string; text: string; kind: string }[];
     timeline: import("./components/Timeline").Evidence[];
   };
@@ -53,10 +55,24 @@ export type State = {
   instructions: string[];
   cues: string[];
 };
+export type Change = {
+  original: string;
+  ingredient: string;
+  quantity: string | null;
+  unit: string;
+  decision: "accepted" | "edited" | "rejected";
+  utensil?: string;
+  capacity?: string | null;
+};
 export type Recipe = State & {
+  changes?: Record<number, Change>;
+  photos?: Record<string, string>;
+  directions?: string[];
   servings?: number;
   explanations?: boolean;
-  cuisine?:string;prep_time?:string;title: string;
+  cuisine?: string;
+  prep_time?: string;
+  title: string;
   category: string;
   family: string;
   tips: string;

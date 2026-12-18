@@ -8,6 +8,7 @@ import {
   X,
   ChefHat,
 } from "lucide-react";
+import { KitchenArt } from "./KitchenArt";
 import type { State, Recipe, Entry } from "../types";
 
 export function Dialog({
@@ -47,6 +48,16 @@ export function Dialog({
   );
 }
 
+export function photoUrl(r: Partial<Recipe>, slot: string) {
+  return (
+    "/api/recipes/" +
+    r.session_id +
+    "/photos/" +
+    slot +
+    "?v=" +
+    r.photos?.[slot]
+  );
+}
 export function Cover({ title }: { title: string }) {
   return /gajar (ka |ki )?halwa|carrot halwa|गाजर का हलवा/i.test(title) ? (
     <img
@@ -71,7 +82,11 @@ export function Heading({
 }) {
   return (
     <div className="recipeHeading">
-      <Cover title={r.title || ""} />
+      {r.photos?.cover ? (
+        <img className="cover" src={photoUrl(r, "cover")} alt={r.title} />
+      ) : (
+        <Cover title={r.title || ""} />
+      )}
       <div>
         <div className="eyebrow">{r.category || "Family recipe"}</div>
         <h1>{r.title || "Name your recipe"}</h1>
@@ -124,9 +139,13 @@ export function amount(q?: string, u?: string) {
 export function Ingredients({
   s,
   correct,
+  visual,
+  optionalVisual,
   onEdit,
 }: {
   s: State;
+  visual?: (index: number) => ReactNode;
+  optionalVisual?: (name: string) => ReactNode;
   correct?: (id: string, data: object) => void;
   onEdit?: (e: Entry) => void;
 }) {
@@ -144,13 +163,42 @@ export function Ingredients({
     phrase = "",
     edit?: () => void,
     note = "",
+    index = -1,
   ) {
     const ref = s.estimation.ledger[name]?.reference;
     return (
-      <li key={key}>
+      <li
+        key={key}
+        className={visual && index >= 0 ? "illustratedRow" : undefined}
+      >
+        {visual &&
+          index >= 0 &&
+          (index === 500 ? optionalVisual?.(name) : visual(index))}
         <span className="ingredientName">
+          {!visual &&
+            s.complete &&
+            index >= 0 &&
+            !(s as Recipe).photos?.["i" + index] && <KitchenArt name={name} />}
+          {!visual && index >= 0 && (s as Recipe).photos?.["i" + index] && (
+            <img
+              className="kArt"
+              src={photoUrl(s as Recipe, "i" + index)}
+              alt=""
+            />
+          )}
           {name || "Ingredient"}
           {note && <small className="block font-normal">{note}</small>}
+          {!visual &&
+            index >= 0 &&
+            s.estimation.batch?.items[index]?.decision && (
+              <small className="block font-normal">
+                {s.estimation.batch.items[index].decision === "accepted"
+                  ? "Accepted suggestion"
+                  : s.estimation.batch.items[index].decision === "edited"
+                    ? "Edited"
+                    : "Suggestion declined"}
+              </small>
+            )}
         </span>
         <div className="measure">
           {amount(q, u) ||
@@ -202,15 +250,16 @@ export function Ingredients({
               item.unit,
               item.estimated,
               item.phrase,
-              onEdit && edits.length
+              !item.decision && onEdit && edits.length
                 ? () =>
                     edits.length === 1
                       ? onEdit(edits[0])
                       : pickGroup(item.recorded[0])
-                : correct && direction
+                : !item.decision && correct && direction
                   ? () => choose(direction.id)
                   : undefined,
               item.note,
+              index,
             );
           })
         ) : (
@@ -264,7 +313,17 @@ export function Ingredients({
           <p>Common in similar recipes, but not mentioned in yours.</p>
           <ul className="ingredientList">
             {s.estimation.batch.optional.map((i) =>
-              row(i.ingredient, i.ingredient, i.quantity, i.unit, true),
+              row(
+                i.ingredient,
+                i.ingredient,
+                i.quantity,
+                i.unit,
+                true,
+                "",
+                undefined,
+                "",
+                500,
+              ),
             )}
           </ul>
         </details>

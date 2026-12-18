@@ -1,6 +1,13 @@
 import { Calibration } from "../components/Quantities";
 import { Intelligence } from "../components/Intelligence";
-import { useState, useRef } from "react";
+import {
+  IngredientNode,
+  MethodEditor,
+  PhotoPicker,
+  projectRecipe,
+} from "../components/VisualEditor";
+import { Export } from "../components/Export";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { Undo2, Pencil, Mic, BookmarkCheck } from "lucide-react";
 import { api, event } from "../services/api";
@@ -17,7 +24,7 @@ import type { Entry, State, Recipe } from "../types";
 
 import { Archive, Timeline } from "../components/Timeline";
 import Capture from "../components/Capture";
-import { Orb, StudioTitle, StudioStatus } from "../components/StudioArt";
+import { Recorder, StudioStatus } from "../components/StudioArt";
 export function Begin() {
   const go = useNavigate(),
     [error, set] = useState(""),
@@ -36,25 +43,9 @@ export function Begin() {
   const last = localStorage.getItem("active");
   return (
     <section className="studioSpread studioStart">
-      <div className="voiceStage">
-        <StudioTitle />
-        <Orb>
-          <button
-            className="voiceMic"
-            aria-label="Set up a fresh session"
-            disabled={busy}
-            onClick={create}
-          >
-            <Mic aria-hidden />
-          </button>
-        </Orb>
-      </div>
-      <div className="studioWelcome">
-        <h2>Start a session</h2>
-        <p>
-          Choose your language, then start recording. Speak naturally and pause
-          whenever you need.
-        </p>
+      <h1>Record a recipe</h1>
+      <p>Choose a language, then talk us through your dish.</p>
+      <Recorder>
         {last && (
           <Link className="btn outline" to={"/studio/" + last}>
             Continue my recipe
@@ -64,6 +55,8 @@ export function Begin() {
           <Mic />
           {busy ? "Starting…" : "New recording"}
         </button>
+      </Recorder>
+      <div className="studioWelcome">
         {error && <p role="alert">{error}</p>}
         <Archive />
       </div>
@@ -85,6 +78,24 @@ function Session({ id, review }: { id: string; review: boolean }) {
   const [details, openDetails] = useState(
     review && new URLSearchParams(location.search).has("edit"),
   );
+  const [photos, setPhotos] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let live = true;
+    if (review)
+      api<Record<string, string>>("/recipes/" + id + "/photos")
+        .then((data) => {
+          if (live) setPhotos(data);
+        })
+        .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [id, review]);
+  function changeDraft(update: Partial<Recipe>) {
+    const next = { ...draft, ...update };
+    setDraft(next);
+    sessionStorage.setItem("draft:" + id, JSON.stringify(next));
+  }
   const drain = useRef<() => Promise<void>>(async () => {});
   if (!s)
     return <section className="wrap">{error || "Loading session…"}</section>;
@@ -143,7 +154,35 @@ function Session({ id, review }: { id: string; review: boolean }) {
     title: s.estimation.dish || s.context.dish || "",
     servings: s.estimation.settings?.servings || undefined,
     category: "Family recipe",
+    ...s.reconciliation?.overview,
     ...draft,
+  };
+  const projected = projectRecipe(s, { ...meta, photos });
+  const displayed = review ? projected : s;
+  const node = (i: number) => {
+    const batch = s.estimation.batch!;
+    const accepted = batch.optional
+      .map((_, n) => 500 + n)
+      .filter(
+        (n) => draft.changes?.[n] && draft.changes[n].decision !== "rejected",
+      );
+    const key =
+      i >= 500 || i < batch.items.length ? i : accepted[i - batch.items.length];
+    return (
+      <IngredientNode
+        index={i}
+        r={projected}
+        base={s}
+        refresh={accept}
+        update={setPhotos}
+        apply={(change) => {
+          const changes = { ...draft.changes };
+          if (change) changes[key] = change;
+          else delete changes[key];
+          changeDraft({ changes });
+        }}
+      />
+    );
   };
   const save = () =>
     run(async () => {
@@ -159,6 +198,7 @@ function Session({ id, review }: { id: string; review: boolean }) {
         throw Error("Your recipe changed. Please review it again.");
       await api<Recipe>("/recipes/" + id, "PUT", {
         ...meta,
+        directions: projected.directions,
         servings: meta.servings || null,
         version: final.history.length,
       });
@@ -190,11 +230,12 @@ function Session({ id, review }: { id: string; review: boolean }) {
         </p>
       )}
       {review ? (
-        <Heading r={meta}>
+        <Heading r={projected}>
           <button className="editLink" onClick={() => openDetails(true)}>
             <Pencil size={18} />
             Edit Recipe
           </button>
+          <Export compact r={projected} />
         </Heading>
       ) : s.complete ? (
         <div className="studioStatus">
@@ -222,8 +263,7 @@ function Session({ id, review }: { id: string; review: boolean }) {
                 ...Object.fromEntries(form),
                 explanations: form.has("explanations"),
               };
-              setDraft(next);
-              sessionStorage.setItem("draft:" + id, JSON.stringify(next));
+              changeDraft(next);
               openDetails(false);
             }}
           >
@@ -300,8 +340,29 @@ function Session({ id, review }: { id: string; review: boolean }) {
           s.instructions.length > 0 ||
           s.planned.length > 0) && (
           <article className="paper recipeBody">
+            {review && (
+              <>
+                <PhotoPicker r={projected} slot="cover" update={setPhotos} />
+                <p className="editorHint">
+                  Select an ingredient to change its name, amount, unit or
+                  photo. Save Recipe to keep edits. Photos save immediately.
+                </p>
+              </>
+            )}
             <Ingredients
-              s={s}
+              visual={review ? node : undefined}
+              optionalVisual={
+                review
+                  ? (name) =>
+                      node(
+                        500 +
+                          s.estimation.batch!.optional.findIndex(
+                            (v) => v.ingredient === name,
+                          ),
+                      )
+                  : undefined
+              }
+              s={displayed}
               onEdit={canEdit ? correct : undefined}
               correct={
                 canEdit
@@ -346,7 +407,29 @@ function Session({ id, review }: { id: string; review: boolean }) {
                 <p>{meta.preparation}</p>
               </>
             )}
-            <Steps s={s} />
+            <Steps s={displayed} />
+            {review &&
+              !draft.directions &&
+              !!s.reconciliation?.questions?.length && (
+                <details>
+                  <summary>Check these details before saving</summary>
+                  <ul>
+                    {s.reconciliation.questions.map((q, i) => (
+                      <li key={i}>{q}</li>
+                    ))}
+                  </ul>
+                  <p>
+                    Use the ingredient or step editor below to add any missing
+                    details.
+                  </p>
+                </details>
+              )}
+            {review && (
+              <MethodEditor
+                r={projected}
+                apply={(directions) => changeDraft({ directions })}
+              />
+            )}
             {review && <Notes r={meta} />}
           </article>
         )}

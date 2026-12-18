@@ -51,7 +51,7 @@ class Dish(BaseModel):
 class Calibration(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     ingredient: str = Field(min_length=1, max_length=80)
-    measure: Literal["bowl", "spoon", "pinch", "handful", "piece"]
+    measure: Literal["bowl", "spoon", "pinch", "handful", "piece","glass","cup","tsp","tbsp"]
     quantity: Decimal = Field(gt=0, le=10000, decimal_places=3)
     unit: Literal["g", "ml"]
     confirmed: Literal[True]

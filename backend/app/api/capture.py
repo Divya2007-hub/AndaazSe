@@ -25,12 +25,13 @@ class Segment(Text):
     timestamp: AwareDatetime
     source: Literal["speech", "typed"]
     recording: UUID | None = None
-    start_seconds:float|None=Field(None,ge=0,le=3600)
-    end_seconds:float|None=Field(None,ge=0,le=3600)
+    start_seconds:float|None=Field(None,ge=0,le=900)
+    end_seconds:float|None=Field(None,ge=0,le=900)
     confidence:float|None=Field(None,ge=0,le=1)
 
 
 class Recording(BaseModel):
+    active_seconds:float|None=Field(None,ge=0,le=900)
     language:Literal['hi-IN','en-IN','gu-IN','multi']='hi-IN'
     consent: Literal[True]
     status: Literal["active", "paused", "finished"]
@@ -61,6 +62,7 @@ def capture(path, read, broadcast, cloud):
         db.executescript("""
         CREATE TABLE IF NOT EXISTS segment_details(id TEXT PRIMARY KEY,language TEXT,start_seconds REAL,end_seconds REAL,confidence REAL,normalized TEXT);
         CREATE TABLE IF NOT EXISTS recording_language(recording TEXT PRIMARY KEY,language TEXT);
+        CREATE TABLE IF NOT EXISTS recording_duration(recording TEXT PRIMARY KEY,active_seconds REAL);
         CREATE TABLE IF NOT EXISTS recordings(
           session TEXT, id TEXT PRIMARY KEY, status TEXT, started TEXT DEFAULT CURRENT_TIMESTAMP,
           updated TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -95,6 +97,8 @@ def capture(path, read, broadcast, cloud):
                     )
                 except sqlite3.IntegrityError:
                     raise HTTPException(409, "Recording closed")
+            if body.active_seconds is not None:
+                db.execute("INSERT OR REPLACE INTO recording_duration VALUES(?,?)",(str(rid),body.active_seconds))
             db.execute("INSERT OR IGNORE INTO recording_language VALUES(?,?)",(str(rid),body.language))
         return body
 
@@ -119,7 +123,7 @@ def capture(path, read, broadcast, cloud):
                 if details:item.update(dict(details))
             return dict(
                 segments=segments,
-                recordings=rows("SELECT * FROM recordings"),
+                recordings=rows("SELECT r.*,(SELECT active_seconds FROM recording_duration WHERE recording=r.id) AS active_seconds FROM recordings r"),
             )
 
     @router.post("/recordings/{rid}/audio")
@@ -156,6 +160,7 @@ def capture(path, read, broadcast, cloud):
                 "UPDATE segments SET recording=NULL WHERE session=? AND recording=?",
                 args,
             )
+            db.execute("DELETE FROM recording_duration WHERE recording=?",(str(rid),))
             db.execute("DELETE FROM recording_language WHERE recording=?",(str(rid),))
             db.execute("DELETE FROM recordings WHERE session=? AND id=?", args)
         await broadcast(sid,read(sid))
