@@ -4,11 +4,40 @@ import os
 import time
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Response, WebSocket, WebSocketDisconnect
+from fastapi import Request, APIRouter, HTTPException, Response, WebSocket, WebSocketDisconnect
 
 from ..integrations.cloud import OptIn, reason
 from ..integrations.stream import stream
 from ..integrations.recording_budget import recording_budget, RecordingLimit
+
+
+def stream_recording(cloud, clip, request):
+    import re
+    from contextlib import closing
+    from fastapi.responses import StreamingResponse
+    from ..integrations.cloud import BUCKET
+
+    params = dict(Bucket=BUCKET, Key=clip[0])
+    byte_range = request.headers.get("range")
+    if byte_range:
+        if not re.fullmatch(r"bytes=\d+-\d*", byte_range):
+            raise HTTPException(416)
+        params["Range"] = byte_range
+    try:
+        obj = cloud.s3().get_object(**params)
+    except Exception:
+        raise HTTPException(503, "Recording unavailable") from None
+    headers = {"Accept-Ranges":"bytes", "Content-Length":str(obj["ContentLength"])}
+    if "ContentRange" in obj:
+        headers["Content-Range"] = obj["ContentRange"]
+
+    def stream():
+        with closing(obj["Body"]) as body:
+            yield from body.iter_chunks(65536)
+    return StreamingResponse(stream(), media_type=clip[1], headers=headers,
+                             status_code=206 if "ContentRange" in obj else 200)
+
+
 
 
 def cloud_routes(cloud, read):
@@ -25,6 +54,17 @@ def cloud_routes(cloud, read):
             raise HTTPException(409, "Session complete")
         cloud.options[str(sid)] = body
         return cloud.info(sid)
+
+    @router.get("/private/{key}/audio")
+    def audio_file(sid: UUID, key: UUID, request: Request):
+        with cloud.db() as db:
+            clip = db.execute(
+                "SELECT object_key,mime FROM audio_objects WHERE session=? AND recording=?",
+                (str(sid), str(key)),
+            ).fetchone()
+        if not clip:
+            raise HTTPException(404, "No stored recording")
+        return stream_recording(cloud, clip, request)
 
     @router.post("/private/{key}/link")
     def link(sid: UUID, key: UUID):

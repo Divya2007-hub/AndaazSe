@@ -571,7 +571,10 @@ export default function Capture({
               checked={store}
               onChange={(e) => save(e.target.checked)}
             />{" "}
-            <span>Save my original audio privately online (optional)</span>
+            <span>
+              Save the cook’s voice privately for playback (optional). Share
+              with a circle later, with permission.
+            </span>
           </label>
         )}
         {(error || t.error) && <p role="alert">{error || t.error}</p>}

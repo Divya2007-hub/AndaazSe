@@ -221,3 +221,11 @@ Future priorities include real-kitchen speech evaluation, broader licensed regio
 ## Hackathon
 
 Built for the **AWS WeMakeDevs Winter Hackathon**.
+
+## Cook Mode and private circles
+
+Choose **Cook Mode** to search personal and public recipes or enter comma-separated pantry items. Matching uses ingredient names and aliases. Set the original serving count if it is missing. Ingredient quantities and exact matching measurements in steps scale together. Check partial additions manually. Substitutions and serving changes stay in the current view.
+
+Under **Collaborators**, create a circle using a nickname. A host can issue one single-use invitation at a time, valid for 24 hours. Each member selects their own recipes. A circle shares a read-only view of saved changes, cover and title. Removing a member withdraws their contributions. Deleting a circle leaves each cook’s personal recipes intact.
+
+Enable private voice storage during recording to keep the original audio. Circle sharing requires a separate choice per recipe and the speaker’s permission. Saving a checked voice option shares the current clips with all current and future members. Access is checked on every playback request, including range requests. Removing access cannot recall downloaded or buffered audio. Public Discover snapshots exclude voice, private identifiers, transcripts and personal photos.

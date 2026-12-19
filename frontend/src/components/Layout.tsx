@@ -55,6 +55,7 @@ function PageControls() {
     pathname === "/" ||
     pathname === "/cookbook" ||
     pathname === "/discover" ||
+    pathname === "/circles" ||
     pathname === "/profile"
   )
     return null;
@@ -117,6 +118,8 @@ export function Layout() {
           <nav className={open ? "open" : ""}>
             <NavLink to="/">Home</NavLink>
             {location.pathname === "/" && <Link to="/#how">How it works</Link>}
+            <NavLink to="/cook">Cook Mode</NavLink>
+            <NavLink to="/circles">Collaborators</NavLink>
             <NavLink to="/discover">Discover</NavLink>
             <NavLink to="/cookbook">
               <BookOpen size={17} />
@@ -144,6 +147,10 @@ export function Layout() {
         <PageControls />
         {location.pathname === "/" ||
         location.pathname === "/discover" ||
+        (location.pathname === "/cook" &&
+          !new URLSearchParams(location.search).has("circle") &&
+          (!new URLSearchParams(location.search).has("recipe") ||
+            new URLSearchParams(location.search).has("book"))) ||
         user ? (
           <Outlet />
         ) : user === undefined ? (

@@ -1,3 +1,4 @@
+import { Voice } from "../components/Voice";
 import { DraftImages } from "../components/FoodImage";
 import { Calibration } from "../components/Quantities";
 import { Intelligence } from "../components/Intelligence";
@@ -264,6 +265,7 @@ function Session({ id, review }: { id: string; review: boolean }) {
       )}
       {review ? (
         <Heading draft r={projected}>
+          <Voice id={id} />
           <button className="editLink" onClick={() => openDetails(true)}>
             <Pencil size={18} />
             Edit Recipe

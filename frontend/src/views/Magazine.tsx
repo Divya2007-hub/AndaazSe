@@ -14,18 +14,11 @@ import {
   useMemo,
   type CSSProperties,
 } from "react";
+import { Voice, CircleVoice } from "../components/Voice";
 import { PublicHeart } from "../components/PublicHeart";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Heart,
-  Search,
-  Trash2,
-  X,
-  Headphones,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Heart, Search, Trash2, X } from "lucide-react";
 import Flip from "react-pageflip";
 import { FoodImage } from "../components/FoodImage";
 import { KitchenArt } from "../components/KitchenArt";
@@ -124,55 +117,6 @@ function Jacket({ hindi = false }: { hindi?: boolean }) {
     </div>
   );
 }
-function Audio({ id }: { id: string }) {
-  const [clips, set] = useState<string[]>(),
-    [url, play] = useState(""),
-    [error, fail] = useState("");
-  const base = "/sessions/" + id;
-  useEffect(() => {
-    let live = true;
-    api<{ recordings: string[] }>(base + "/cloud")
-      .then((d) => {
-        if (live) set(d.recordings);
-      })
-      .catch(() => fail("Couldn’t check recordings."));
-    return () => {
-      live = false;
-    };
-  }, [base]);
-  async function listen(key: string) {
-    fail("");
-    try {
-      play(
-        (await api<{ url: string }>(base + "/private/" + key + "/link", "POST"))
-          .url,
-      );
-    } catch {
-      fail("Couldn’t open audio. Try again.");
-    }
-  }
-  if (!clips?.length && !error) return null;
-  return (
-    <div className="zAudio">
-      {clips?.map((key, i) => (
-        <button key={key} onClick={() => listen(key)}>
-          <Headphones size={18} />
-          Original audio {clips.length > 1 ? i + 1 : ""}
-        </button>
-      ))}
-      {url && (
-        <audio
-          controls
-          autoPlay
-          src={url}
-          onError={() => fail("Playback failed. Reopen the recording.")}
-        />
-      )}{" "}
-      {error && <span role="alert">{error}</span>}
-    </div>
-  );
-}
-
 type Row = NonNullable<Recipe["estimation"]["batch"]>["items"][number];
 function rows(r: Recipe): Row[] {
   const { batch, variables, unknown } = r.estimation;
@@ -559,6 +503,7 @@ function useBookLanguage(data?: Recipe[], book?: Design | null) {
   return { print, language, message, cancelTranslation };
 }
 type ReaderProps = {
+  circle?: string;
   data: Recipe[];
   book?: Design | null;
   publicView?: boolean;
@@ -589,6 +534,7 @@ export function Reader(props: ReaderProps) {
   );
 }
 function BookPages({
+  circle,
   remember,
   control,
   book,
@@ -600,6 +546,7 @@ function BookPages({
   close,
   update,
 }: {
+  circle?: string;
   remember: (id: string) => void;
   control: ReturnType<typeof useBookLanguage>;
   data: Recipe[];
@@ -999,13 +946,34 @@ function BookPages({
           </Flip>
         )}
       </motion.div>
+      {r && (!publicView || circle || onRead) && (
+        <div className="cookReader">
+          <Link
+            className="btn"
+            to={
+              "/cook?recipe=" +
+              r.session_id +
+              (circle
+                ? "&circle=" + circle
+                : publicView
+                  ? "&book=" + book?.slug
+                  : "")
+            }
+          >
+            {hindi ? "पकाना शुरू करें" : "Cook this recipe"}
+          </Link>
+          {circle && (
+            <CircleVoice circle={circle} id={r.session_id} clips={r.voice} />
+          )}
+        </div>
+      )}
       {r && !publicView && (
         <div
           key={r.session_id}
           className="zTools"
           style={{ maxWidth: w * step }}
         >
-          <Audio id={r.session_id} />
+          <Voice id={r.session_id} />
           <Link to={"/recipe/" + r.session_id}>Review recipe</Link>
           <EditRecipe r={r} />
           <Export compact r={r} />

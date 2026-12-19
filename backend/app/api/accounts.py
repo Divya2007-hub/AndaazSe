@@ -157,7 +157,8 @@ def gateway(path, factory):
     def health():
         return {"status": "ok"}
 
-    from . import library
+    from . import library, circles
+    circles.install(auth, connection, directory, owner)
 
     library.install(auth, connection, directory, owner)
     minute = 0
@@ -293,6 +294,7 @@ def gateway(path, factory):
             if not public and scope["method"] == "DELETE" and re.fullmatch(r"/recipes/[a-fA-F0-9-]{36}", path):
                 # Withdraw the public copy before deleting the private original.
                 with connection() as db, db:
+                    db.execute("DELETE FROM circle_shares WHERE uid=? AND source=?", (uid, path.split("/")[-1].lower()))
                     db.execute("""DELETE FROM recipe_hearts WHERE recipe IN
                         (SELECT id FROM publications JOIN books USING(slug)
                          WHERE owner=? AND source=?)""", (uid, path.split("/")[-1].lower()))

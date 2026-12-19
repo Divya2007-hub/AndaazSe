@@ -1,3 +1,4 @@
+import { Voice } from "../components/Voice";
 import { Link, useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { lazy, Suspense } from "react";
@@ -151,6 +152,10 @@ export function Viewer() {
           slot="cover"
           update={(photos) => set({ ...r, photos })}
         />
+        <Link className="btn" to={"/cook?recipe=" + r.session_id}>
+          Cook this recipe
+        </Link>
+        <Voice key={r.session_id} id={r.session_id} />
         <Export r={r} />
       </Heading>
       <article className="paper recipeBody">

@@ -66,6 +66,7 @@ export type Change = {
   capacity?: string | null;
 };
 export type Recipe = State & {
+  voice?: number[];
   changes?: Record<number, Change>;
   photos?: Record<string, string>;
   directions?: string[];
