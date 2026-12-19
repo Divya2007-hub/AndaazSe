@@ -7,7 +7,7 @@ import {
   PhotoPicker,
   projectRecipe,
 } from "../components/VisualEditor";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useLayoutEffect, useState, useRef } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { Undo2, Mic, BookmarkCheck } from "lucide-react";
 import { api, event } from "../services/api";
@@ -101,8 +101,18 @@ function Session({ id, review }: { id: string; review: boolean }) {
     sessionStorage.setItem("draft:" + id, JSON.stringify(next));
   }
   const drain = useRef<() => Promise<void>>(async () => {});
+  useLayoutEffect(() => {
+    if (review) window.scrollTo(0, 0);
+    if (review || error) processRecipe(false);
+  }, [review, error]);
   if (!s)
-    return <section className="wrap">{error || "Loading session…"}</section>;
+    return review && !error ? (
+      <section className="studioPage">
+        <StudioStatus stage="Preparing your recipe" />
+      </section>
+    ) : (
+      <section className="wrap">{error || "Loading session…"}</section>
+    );
   function finish() {
     processRecipe(true);
     void run(async () => {
@@ -120,15 +130,17 @@ function Session({ id, review }: { id: string; review: boolean }) {
       )
         throw Error("I didn’t catch an ingredient. Try recording again.");
       if (!current.complete) await send("/complete", event("Cooking complete"));
-      await api("/sessions/" + id + "/final");
-      go("/review/" + id);
-    }).finally(() => processRecipe(false));
+      const final = await api<State>("/sessions/" + id + "/final");
+      accept(final);
+      // Keep the progress view until the review route commits.
+      await go("/review/" + id);
+    });
   }
   const record = (data: object) => send("/events", data);
-  if (processing)
+  if (processing && !review && !error)
     return (
       <section className="studioPage">
-        <StudioStatus stage="Checking quantities and cooking steps" />
+        <StudioStatus stage="Preparing your recipe" />
       </section>
     );
   const undo = () =>
@@ -250,7 +262,9 @@ function Session({ id, review }: { id: string; review: boolean }) {
   return (
     <section
       className={
-        review ? "wrap page recipePage" : "wrap page recorder studioPage"
+        review
+          ? "wrap page recipePage draftReview"
+          : "wrap page recorder studioPage"
       }
     >
       {review && s.complete && (

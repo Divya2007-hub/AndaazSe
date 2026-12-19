@@ -15,15 +15,17 @@
   padding: 10px 18px;
   margin-bottom: 20px;
   transform: rotate(-2deg);
-  animation: studioReveal 0.5s ease-out;
 }
-.studioReady + * {
-  animation: studioReveal 0.5s ease-out;
+.studioPage:has(> .studioStatus) > .stack {
+  display: none;
+}
+.draftReview {
+  animation: studioReveal 0.28s ease-out;
 }
 @keyframes studioReveal {
   from {
     opacity: 0;
-    translate: 0 15px;
+    translate: 0 6px;
   }
 }
 /* The kitchen counter only uses the site's existing colours and fonts. */
@@ -550,8 +552,7 @@
 @media (prefers-reduced-motion: reduce) {
   .studioSpread *,
   .studioStatus *,
-  .studioReady,
-  .studioReady + * {
+  .draftReview {
     animation: none !important;
     transition: none !important;
   }

@@ -354,7 +354,7 @@ export default function Capture({
     try {
       const recorder = rec.current;
       if (recorder && (speech.current || recorder.state !== "inactive")) {
-        setStage("Finishing the recording");
+        setStage("Preparing your recipe");
         const stopped = new Promise<void>(
           (resolve) => (recorder.onstop = () => resolve()),
         );
@@ -366,7 +366,6 @@ export default function Capture({
         if (running) await stopped;
         release();
         setActive(false);
-        setStage("Receiving the last spoken words");
         await finalSpeech;
       }
       if (recorder && store && chunks.current.length) {
@@ -383,7 +382,7 @@ export default function Capture({
             "Audio upload failed. Retry, or untick storage and continue without saving audio.",
           );
       }
-      setStage("Checking ingredients and cooking instructions");
+      setStage("Preparing your recipe");
       await t.flush();
       if (recorder) {
         await api(path(), "PUT", {
