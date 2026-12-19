@@ -112,7 +112,7 @@ def install(auth, connection, origin, cookie, secure, ttl, digest):
                     provider,
                     verifier,
                     time.time() + 600,
-                    "/cookbook" if destination == "/cookbook" else "/studio",
+                    destination if destination in {"/discover", "/cookbook", "/circles", "/cook", "/profile"} else "/studio",
                 ),
             )
         url, _, _, scope, _ = PROVIDERS[provider]

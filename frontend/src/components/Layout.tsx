@@ -7,6 +7,9 @@ import {
   useNavigationType,
 } from "react-router-dom";
 import {
+  Compass,
+  Users,
+  ChefHat,
   CircleUserRound,
   Menu,
   X,
@@ -115,42 +118,56 @@ export function Layout() {
       <header>
         <div className="wrap bar">
           <Brand />
-          <nav className={open ? "open" : ""}>
-            <NavLink to="/">Home</NavLink>
-            {location.pathname === "/" && <Link to="/#how">How it works</Link>}
-            <NavLink to="/cook">Cook Mode</NavLink>
-            <NavLink to="/circles">Collaborators</NavLink>
-            <NavLink to="/discover">Discover</NavLink>
-            <NavLink to="/cookbook">
-              <BookOpen size={17} />
-              Family Cookbook
-            </NavLink>
-            {user && (
-              <NavLink to="/profile">
-                <CircleUserRound size={18} /> Profile
-              </NavLink>
-            )}
-          </nav>
-          {!location.pathname.startsWith("/studio") &&
-            !location.pathname.startsWith("/review") && <Start />}
-          <button
-            className="hamb"
-            aria-label="Menu"
-            aria-expanded={open}
-            onClick={() => toggle(!open)}
-          >
-            {open ? <X /> : <Menu />}
-          </button>
+          {user ? (
+            <>
+              <nav className={open ? "open" : ""}>
+                <NavLink to="/discover">
+                  <Compass size={17} />
+                  Discover
+                </NavLink>
+                <NavLink to="/cookbook">
+                  <BookOpen size={17} />
+                  My Cookbook
+                </NavLink>
+                <NavLink to="/circles">
+                  <Users size={17} />
+                  Collaborator
+                </NavLink>
+                <NavLink to="/cook">
+                  <ChefHat size={17} />
+                  Cook Mode
+                </NavLink>
+                <NavLink to="/profile">
+                  <CircleUserRound size={18} />
+                  Profile
+                </NavLink>
+              </nav>
+              {!location.pathname.startsWith("/studio") &&
+                !location.pathname.startsWith("/review") && <Start />}
+              <button
+                className="hamb"
+                aria-label="Menu"
+                aria-expanded={open}
+                onClick={() => toggle(!open)}
+              >
+                {open ? <X /> : <Menu />}
+              </button>
+            </>
+          ) : user === null && location.pathname === "/" ? (
+            <Link className="btn outline" to="/discover">
+              Sign in <ArrowUpRight size={17} />
+            </Link>
+          ) : null}
         </div>
       </header>
       <main>
         <PageControls />
         {location.pathname === "/" ||
-        location.pathname === "/discover" ||
+        (location.pathname === "/discover" &&
+          !!new URLSearchParams(location.search).get("book")) ||
         (location.pathname === "/cook" &&
-          !new URLSearchParams(location.search).has("circle") &&
-          (!new URLSearchParams(location.search).has("recipe") ||
-            new URLSearchParams(location.search).has("book"))) ||
+          !!new URLSearchParams(location.search).get("book") &&
+          !new URLSearchParams(location.search).has("circle")) ||
         user ? (
           <Outlet />
         ) : user === undefined ? (
@@ -163,7 +180,7 @@ export function Layout() {
         <div className="wrap bar">
           <Brand />
           <span>Preserving Generations of Taste.</span>
-          <Link to="/cookbook">Family Cookbook</Link>
+          <Link to="/cookbook">My Cookbook</Link>
         </div>
       </footer>
     </>

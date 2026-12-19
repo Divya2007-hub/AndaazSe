@@ -242,3 +242,35 @@
     transition: none;
   }
 }
+
+.kitchenTour article {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 26px 20px;
+  border: 1px solid #e6d4bc;
+  border-radius: 22px;
+  background: #fffaf2;
+}
+.kitchenTour article p {
+  flex: 1;
+}
+.kitchenTour article a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #a83f23;
+  font-weight: 700;
+  margin-top: 18px;
+}
+.kitchenTour article a svg {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.kitchenTour article a:hover {
+  text-decoration: underline;
+}
+header nav a {
+  white-space: nowrap;
+}

@@ -143,7 +143,7 @@ export function Viewer() {
   return (
     <section className="wrap page recipePage">
       <div className="recipeNav tools">
-        <Link to="/cookbook">← Family Cookbook</Link>
+        <Link to="/cookbook">← My Cookbook</Link>
         <EditRecipe r={r} />
       </div>
       <Heading r={r}>

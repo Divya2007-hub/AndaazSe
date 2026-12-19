@@ -685,7 +685,7 @@ function BookPages({
                 ? t(book.title)
                 : hindi
                   ? "परिवार की रसोई"
-                  : "FAMILY COOKBOOK"}{" "}
+                  : "MY COOKBOOK"}{" "}
               <b>{i + 1}</b>
             </small>
             <h3>{hindi ? "विषय सूची" : "Contents"}</h3>
@@ -839,7 +839,7 @@ function BookPages({
             ? page + " / " + (last + step - 1)
             : hindi
               ? "परिवार की रसोई"
-              : "Family Cookbook"}
+              : "My Cookbook"}
         </span>
         <button
           disabled={closing || !page}
@@ -1132,7 +1132,7 @@ export default function Magazine({
     );
   return (
     <section className="zine">
-      <h1 className="sr-only">Family Cookbook</h1>
+      <h1 className="sr-only">My Cookbook</h1>
       {selected && data?.length ? (
         <Reader
           book={book}
@@ -1257,7 +1257,7 @@ export default function Magazine({
                     : book.title
                   : print?.language === "hi"
                     ? "परिवार की रसोई"
-                    : "FAMILY COOKBOOK"}{" "}
+                    : "MY COOKBOOK"}{" "}
                 / {print?.language === "hi" ? "अंक" : "VOL."} 01
               </div>
               <h2>

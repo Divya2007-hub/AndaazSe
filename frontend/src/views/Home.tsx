@@ -1,11 +1,6 @@
 import { Link } from "react-router-dom";
-import {
-  BookOpen,
-  ScrollText,
-  ChefHat,
-  NotebookPen,
-  ArrowRight,
-} from "lucide-react";
+import { BookOpen, Users, ChefHat, Mic, ArrowRight } from "lucide-react";
+import { Start } from "../components/Layout";
 import { ShelfPreview, ChaiExample } from "./HomeFeatures";
 
 export default function Home() {
@@ -27,11 +22,13 @@ export default function Home() {
               Recipes aren't measured. <em>They're remembered.</em>
             </h1>
             <p>
-              Preserve your grandmother's cooking wisdom. Turn her natural
-              cooking instructions into recipes anyone can follow.
+              Record a recipe in a loved one’s voice. Save the steps, the little
+              tips and the way they say “just a pinch” in a cookbook your family
+              can share.
             </p>
             <div className="actions">
-              <Link className="btn" to="/cookbook">
+              <Start />
+              <Link className="btn outline" to="/cookbook">
                 <BookOpen size={18} />
                 Explore Cookbook
               </Link>
@@ -40,30 +37,39 @@ export default function Home() {
         </div>
       </div>
       <section id="how" className="wrap center">
-        <div className="eyebrow">How it works</div>
-        <h2>From the kitchen to the page</h2>
-        <div className="steps">
+        <div className="eyebrow">From one kitchen to another</div>
+        <h2>Keep the voice behind the recipe</h2>
+        <div className="steps kitchenTour">
           {[
-            [
-              ChefHat,
-              "Cook your way",
-              "Speak naturally as you cook. Keep the extra spoonfuls and changes of heart.",
-            ],
-            [
-              NotebookPen,
-              "Watch the recipe take shape",
-              "See quantities add up live. Mark a handful as an estimate and refine it when you know more.",
-            ],
-            [
-              ScrollText,
-              "Keep it in the family",
-              "Add a name and a family tip. Save your recipe in the cookbook or print a copy to pass on.",
-            ],
-          ].map(([Icon, title, text]: any) => (
-            <article key={title}>
+            {
+              Icon: Mic,
+              title: "Record the little details",
+              text: "Talk through the dish as you cook. Choose to save the original audio so you can hear those familiar instructions again.",
+              to: "/studio",
+              action: "Start recording",
+            },
+            {
+              Icon: Users,
+              title: "Invite your family",
+              text: "Create a private circle in Collaborator. Choose which recipes and recordings to share with loved ones. Public cookbooks stay voice-free.",
+              to: "/circles",
+              action: "Explore Collaborator",
+            },
+            {
+              Icon: ChefHat,
+              title: "Cook together",
+              text: "Enter what’s in your kitchen, find a recipe and adjust the servings. Cook Mode suggests swaps and guides you one step at a time.",
+              to: "/cook",
+              action: "Try Cook Mode",
+            },
+          ].map(({ Icon, title, text, to, action }) => (
+            <article key={to}>
               <Icon />
               <h3>{title}</h3>
               <p>{text}</p>
+              <Link to={to}>
+                {action} <ArrowRight size={16} />
+              </Link>
             </article>
           ))}
         </div>

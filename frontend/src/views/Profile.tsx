@@ -33,7 +33,7 @@ export default function Profile() {
           .filter((r) => r.favorite)
           .map((r) => ({
             title: r.title,
-            author: "Family Cookbook",
+            author: "My Cookbook",
             link: "/recipe/" + r.session_id,
           })),
         ...data.favorites.map((r) => ({
