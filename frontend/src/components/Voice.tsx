@@ -38,10 +38,25 @@ export function Voice({ id }: { id: string }) {
         if (live) set(d.recordings);
       })
       .catch(() => fail("Couldn’t check recordings."));
+    function removed(event: Event) {
+      const clip = (event as CustomEvent<{ session: string; id: string }>)
+        .detail;
+      if (clip.session !== id) return;
+      live = false;
+      set((current) => current?.filter((key) => key !== clip.id));
+      play((current) =>
+        current === "/api" + base + "/private/" + clip.id + "/audio"
+          ? ""
+          : current,
+      );
+      fail("");
+    }
+    window.addEventListener("recording-deleted", removed);
     return () => {
+      window.removeEventListener("recording-deleted", removed);
       live = false;
     };
-  }, [base]);
+  }, [base, id]);
   function listen(key: string) {
     fail("");
     play("/api" + base + "/private/" + key + "/audio");

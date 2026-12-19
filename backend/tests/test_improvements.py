@@ -179,6 +179,7 @@ def test_provider_flow_with_mock_exchange(tmp_path, monkeypatch, provider):
                 dict(
                     iss="https://accounts.google.com",
                     sub="example",
+                    name="  Meera   Rao  ",
                     aud="fixture",
                     exp=int(time.time()) + 120,
                     iat=int(time.time()),
@@ -216,5 +217,6 @@ def test_provider_flow_with_mock_exchange(tmp_path, monkeypatch, provider):
         monkeypatch.setattr(social.httpx, "Client", Remote)
         args = dict(state=params["state"][0], code="x")
         assert "signin=ok" in c.get(callback, params=args).headers["location"]
-        assert c.get("/auth/me").json()["name"].startswith(provider)
+        expected = "Meera Rao" if provider == "google" else "Home cook"
+        assert c.get("/auth/me").json()["name"] == expected
         assert "failed" in c.get(callback, params=args).headers["location"]

@@ -42,7 +42,7 @@ PROVIDERS = {
 GOOGLE_KEYS = jwt.PyJWKClient("https://www.googleapis.com/oauth2/v3/certs", timeout=8)
 
 
-def google_subject(token, client_id, nonce):
+def google_profile(token, client_id, nonce):
     key = GOOGLE_KEYS.get_signing_key_from_jwt(token)
     claims = jwt.decode(
         token,
@@ -58,7 +58,7 @@ def google_subject(token, client_id, nonce):
         or not secrets.compare_digest(claims["nonce"].encode(), nonce.encode())
     ):
         raise ValueError("Invalid Google identity")
-    return claims["sub"]
+    return claims
 
 
 def credentials(provider):
@@ -72,7 +72,9 @@ def install(auth, connection, origin, cookie, secure, ttl, digest):
     with connection() as db:
         db.executescript("""
         CREATE TABLE IF NOT EXISTS oauth_requests(state TEXT PRIMARY KEY, provider TEXT, verifier TEXT, expires INTEGER, destination TEXT);
+        CREATE TABLE IF NOT EXISTS profile_names(uid TEXT PRIMARY KEY, display_name TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS identities(provider TEXT, subject TEXT, uid TEXT, PRIMARY KEY(provider,subject));
+        CREATE INDEX IF NOT EXISTS identities_uid ON identities(uid);
         """)
 
     @auth.get("/auth/providers")
@@ -185,22 +187,17 @@ def install(auth, connection, origin, cookie, secure, ttl, digest):
                     .raise_for_status()
                     .json()
                 )
-                subject = (
-                    google_subject(
+                if provider == "google":
+                    info = google_profile(
                         tokens["id_token"], client_id, digest("nonce:" + row[0])
                     )
-                    if provider == "google"
-                    else (
-                        client.get(
-                            profile,
-                            headers={
-                                "Authorization": "Bearer " + tokens["access_token"]
-                            },
-                        )
-                        .raise_for_status()
-                        .json()[field]
-                    )
-                )
+                else:
+                    info = client.get(
+                        profile,
+                        headers={"Authorization": "Bearer " + tokens["access_token"]},
+                    ).raise_for_status().json()
+                subject = info[field]
+                display = info.get("name") or info.get("given_name")
                 if not isinstance(subject, (str, int)) or not subject:
                     return failure
         except (
@@ -233,6 +230,12 @@ def install(auth, connection, origin, cookie, secure, ttl, digest):
                 db.execute(
                     "INSERT INTO identities VALUES(?,?,?)",
                     (provider, str(subject), uid),
+                )
+            if isinstance(display, str) and display.strip():
+                db.execute(
+                    "INSERT INTO profile_names VALUES(?,?) ON CONFLICT(uid) "
+                    "DO UPDATE SET display_name=excluded.display_name",
+                    (uid, " ".join(display.split())[:80]),
                 )
             db.execute(
                 "DELETE FROM tokens WHERE expires<=? OR hash=?",

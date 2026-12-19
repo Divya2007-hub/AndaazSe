@@ -17,6 +17,7 @@ export type Evidence = {
 export function Timeline({ s }: { s: State }) {
   const [audio, setAudio] = useState<string[]>([]);
   const [error, fail] = useState("");
+  const [deleting, setDeleting] = useState("");
   const base = "/sessions/" + s.session_id;
   const rows =
     s.reconciliation?.timeline.filter(
@@ -27,7 +28,7 @@ export function Timeline({ s }: { s: State }) {
     <details
       className="fold tools"
       onToggle={(e) => {
-        if (e.currentTarget.open)
+        if (e.currentTarget.open && !deleting)
           api<{ recordings: string[] }>(base + "/cloud")
             .then((r) => setAudio(r.recordings))
             .catch(() => fail("Couldn’t check for saved audio."));
@@ -39,110 +40,66 @@ export function Timeline({ s }: { s: State }) {
       ))}
       {!rows.length && <p>No spoken words saved.</p>}
       {audio.map((id, i) => (
-        <button
-          key={id}
-          className="btn outline"
-          onClick={async () => {
-            try {
-              const { url } = await api<{ url: string }>(
-                base + "/private/" + id + "/link",
-                "POST",
-              );
-              const link = document.createElement("a");
-              link.target = "_blank";
-              link.rel = "noopener noreferrer";
-              link.href = url;
-              link.click();
-            } catch {
-              fail("Couldn’t open the recording. Please try again.");
-            }
-          }}
-        >
-          Open private recording {audio.length > 1 ? i + 1 : ""} ↗
-        </button>
-      ))}
-      {error && <p role="alert">{error}</p>}
-    </details>
-  );
-}
-export function Archive() {
-  const [clips, load] = useState<Record<string, string[]>>({});
-  async function list(id: string) {
-    try {
-      const { recordings } = await api<{ recordings: { id: string }[] }>(
-        "/sessions/" + id + "/capture",
-      );
-      load((old) => ({ ...old, [id]: recordings.map((r) => r.id) }));
-    } catch (e) {
-      fail(String(e));
-    }
-  }
-  const [items, set] = useState<string[]>([]),
-    [error, fail] = useState("");
-  return (
-    <details
-      onToggle={(e) => {
-        if (e.currentTarget.open)
-          api<string[]>("/sessions")
-            .then(set)
-            .catch((e) => fail(String(e)));
-      }}
-    >
-      <summary>My recordings</summary>
-      {error}
-      {items.map((id, i) => (
-        <div key={id} className="paper">
-          <a href={"/studio/" + id}>Open recording {i + 1}</a>{" "}
-          <button onClick={() => list(id)}>Manage recordings</button>
-          {clips[id]?.length === 0 && <p>No recordings left</p>}
-          {clips[id]?.map((rid, n) => (
-            <button
-              key={rid}
-              onClick={async () => {
-                if (
-                  !confirm(
-                    "Delete this recording permanently? The recipe and transcript will stay.",
-                  )
-                )
-                  return;
-                try {
-                  await api("/sessions/" + id + "/recordings/" + rid, "DELETE");
-                  await list(id);
-                } catch (e) {
-                  fail(String(e));
-                }
-              }}
-            >
-              Delete recording {n + 1}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-4" key={id}>
           <button
+            type="button"
+            disabled={!!deleting}
+            className="btn outline"
             onClick={async () => {
               try {
-                const base = "/sessions/" + id;
-                const { recordings } = await api<{
-                  recordings: { id: string }[];
-                }>(base + "/capture");
-                if (!recordings.length) return alert("No recordings");
-                if (
-                  confirm(
-                    "Delete all recordings in this session? Recipe text and transcripts will remain.",
-                  )
-                ) {
-                  for (const r of recordings)
-                    await api(base + "/recordings/" + r.id, "DELETE");
-                  await list(id);
-                  alert("Recording data deleted");
-                }
-              } catch (e) {
-                fail(String(e));
+                const { url } = await api<{ url: string }>(
+                  base + "/private/" + id + "/link",
+                  "POST",
+                );
+                const link = document.createElement("a");
+                link.target = "_blank";
+                link.rel = "noopener noreferrer";
+                link.href = url;
+                link.click();
+              } catch {
+                fail("Couldn’t open the recording. Please try again.");
               }
             }}
           >
-            Delete audio
+            Open private recording {audio.length > 1 ? i + 1 : ""} ↗
+          </button>
+          <button
+            type="button"
+            disabled={!!deleting}
+            aria-label={"Delete recording " + (i + 1)}
+            onClick={async () => {
+              if (
+                !confirm(
+                  "Permanently delete this recording? Your recipe and transcript will stay.",
+                )
+              )
+                return;
+              setDeleting(id);
+              fail("");
+              try {
+                await api(base + "/recordings/" + id, "DELETE");
+                setAudio((current) => current.filter((key) => key !== id));
+                window.dispatchEvent(
+                  new CustomEvent("recording-deleted", {
+                    detail: { session: s.session_id, id },
+                  }),
+                );
+              } catch (e) {
+                fail(
+                  e instanceof Error
+                    ? e.message
+                    : "Couldn’t delete the recording. Try again.",
+                );
+              } finally {
+                setDeleting("");
+              }
+            }}
+          >
+            {deleting === id ? "Deleting…" : "Delete recording"}
           </button>
         </div>
       ))}
+      {error && <p role="alert">{error}</p>}
     </details>
   );
 }

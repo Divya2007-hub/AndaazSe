@@ -23,7 +23,7 @@ import {
 
 import type { Entry, State, Recipe } from "../types";
 
-import { Archive, Timeline } from "../components/Timeline";
+import { Timeline } from "../components/Timeline";
 import Capture from "../components/Capture";
 import { Recorder, StudioStatus } from "../components/StudioArt";
 export function Begin() {
@@ -57,10 +57,7 @@ export function Begin() {
           {busy ? "Starting…" : "New recording"}
         </button>
       </Recorder>
-      <div className="studioWelcome">
-        {error && <p role="alert">{error}</p>}
-        <Archive />
-      </div>
+      {error && <p className="studioWelcome" role="alert">{error}</p>}
     </section>
   );
 }

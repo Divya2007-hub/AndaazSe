@@ -170,6 +170,8 @@ def test_refuse_non_audio(ctx):
     assert cloud.object_key(sid, rid)
     c.delete(url + "/recordings/" + rid).raise_for_status()
     assert not cloud.object_key(sid, rid)
+    assert rid not in c.get(url + "/cloud").json()["recordings"]
+    assert c.get(url).is_success
 
 
 def test_audio_reconnect_limits(ctx, monkeypatch):

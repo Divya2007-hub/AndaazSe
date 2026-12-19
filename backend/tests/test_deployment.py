@@ -51,7 +51,7 @@ def test_google_claims(monkeypatch):
         dict(azp="other"),
     ]:
         with pytest.raises((jwt.PyJWTError, ValueError)):
-            social.google_subject(
+            social.google_profile(
                 jwt.encode({**claims, **diff}, key, algorithm="RS256"),
                 "client",
                 "expected",
@@ -71,7 +71,8 @@ def test_origin_and_ownership(tmp_path, monkeypatch, origin):
     monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "private-fixture")
     app = create_app(path)
     who = "one"
-    monkeypatch.setattr(social, "google_subject", lambda *args: who)
+    display = None
+    monkeypatch.setattr(social, "google_profile", lambda *args: {"sub": who, "name": display})
 
     class Tokens:
         def __init__(self, **kwargs):
@@ -123,15 +124,19 @@ def test_origin_and_ownership(tmp_path, monkeypatch, origin):
 
         account = dict(name="cook@example.org", password=str(uuid4()))
         c.post("/auth/register", json=account).raise_for_status()
+        assert c.get("/auth/me").json()["name"] == account["name"]
         password_session = c.post("/sessions").json()["session_id"]
         login()
         assert c.get("/sessions/" + password_session).status_code == 404
+        assert c.get("/auth/me").json()["name"] == "Home cook"
+        display = "Meera"
         first = c.post("/sessions").json()["session_id"]
         who = "two"
         login()
         assert c.get("/sessions/" + first).status_code == 404
         who = "one"
         login()
+        assert c.get("/auth/me").json()["name"] == "Meera"
         assert c.get("/sessions/" + first).is_success
         c.post("/auth/logout").raise_for_status()
         assert c.get("/sessions").status_code == 401

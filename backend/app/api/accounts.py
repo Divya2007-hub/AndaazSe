@@ -151,7 +151,15 @@ def gateway(path, factory):
     @auth.get("/auth/me")
     def me(request: Request):
         user = owner(request.state.token)
-        return {"name": user[1] if user else None}
+        if not user:
+            return {"name": None}
+        # Older social sessions only have a generated internal username.
+        with connection() as db:
+            profile = db.execute(
+                "SELECT display_name FROM identities LEFT JOIN profile_names USING(uid) "
+                "WHERE uid=? LIMIT 1", (user[0],)
+            ).fetchone()
+        return {"name": (profile[0] or "Home cook") if profile else user[1]}
 
     @auth.get("/health")
     def health():

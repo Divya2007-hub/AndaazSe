@@ -314,9 +314,6 @@
 .studioWelcome {
   max-width: 570px;
 }
-.studioWelcome > details > summary {
-  text-align: center;
-}
 .voiceDesk fieldset {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -406,7 +403,6 @@
   border-top: 1px solid var(--line);
 }
 .voiceDesk summary,
-.studioWelcome summary,
 .studioPage > .stack > .fold > summary {
   padding: 10px 0;
   font-size: 17px;
