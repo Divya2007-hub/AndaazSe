@@ -1,4 +1,5 @@
-﻿import "@fontsource/anton/latin-400.css";
+import { localDish } from "../components/foodCatalog";
+import "@fontsource/anton/latin-400.css";
 import "@fontsource/caveat/latin-700.css";
 import {
   useEffect,
@@ -51,15 +52,15 @@ const palettes = [
   ["#ffe570", "#fa5134", "#471925"],
 ];
 function art(title: string) {
+  const photo = localDish(title);
   const index = [
-    /gajar (ka |ki )?halwa|carrot halwa|गाजर का हलवा/i,
-    /masala chai|मसाला चाय/i,
-    /\bpoha\b|पोहा/i,
-    /dal tadka|दाल तड़का/i,
-    /samosa chaat|समोसा चाट/i,
-  ].findIndex((re) =>
-    new RegExp("^(?:" + re.source + ")$", "i").test(title.trim()),
-  );
+    "halwa",
+    "chai",
+    "poha",
+    "dal",
+    "chaat",
+    "paneer-butter-masala",
+  ].indexOf(photo ?? "");
   const [paper, pop, ink] = /berry|berries|बेरी/i.test(title)
     ? ["#ff98c8", "#ffdf43", "#671637"]
     : palettes[
@@ -72,7 +73,7 @@ function art(title: string) {
       ];
   return {
     variant: (index < 0 ? title.length : index) % 3,
-    photo: ["halwa", "chai", "poha", "dal", "chaat"][index],
+    photo,
     style: { "--paper": paper, "--pop": pop, "--type": ink } as CSSProperties,
   };
 }

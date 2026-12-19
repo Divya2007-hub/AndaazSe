@@ -1,8 +1,12 @@
-import { useId } from "react";
+import { ingredientImage } from "./foodCatalog";
+import { useId, useState } from "react";
 import { FoodImage } from "./FoodImage";
 export function localFood(name: string) {
-  return /^(?:water|pani|पानी|milk|doodh|दूध|oil|ghee|तेल|turmeric|haldi|हल्दी|chilli powder|paprika|cumin|cinnamon|masala|jeera|pepper|spice|cardamom|mustard seeds|sugar|salt|rice|flour|wheat flour|atta|चावल|चीनी|नमक|आटा|tomato(?:es)?|tamatar|टमाटर|onions?|pyaaz|प्याज|potato(?:es)?|aloo|आलू|carrots?|gajar|गाजर|chill?i|mirch|मिर्च|coriander|dhania|धनिया)$/i.test(
-    name.trim(),
+  return (
+    !!ingredientImage(name) ||
+    /^(?:water|pani|पानी|milk|doodh|दूध|oil|ghee|तेल|turmeric|haldi|हल्दी|chilli powder|paprika|cumin|cinnamon|masala|jeera|pepper|spice|cardamom|mustard seeds|sugar|salt|rice|flour|wheat flour|atta|चावल|चीनी|नमक|आटा|tomato(?:es)?|tamatar|टमाटर|onions?|pyaaz|प्याज|potato(?:es)?|aloo|आलू|carrots?|gajar|गाजर|chill?i|mirch|मिर्च|coriander|dhania|धनिया)$/i.test(
+      name.trim(),
+    )
   );
 }
 
@@ -37,7 +41,20 @@ export function KitchenArt({
   const id = useId(),
     n = name.toLowerCase(),
     v = vessels.find((x) => x[0] === name);
-  if (!vessel && !localFood(n))
+  const [failed, fail] = useState("");
+  const src = !vessel && ingredientImage(name);
+  if (src && failed !== src)
+    return (
+      <img
+        className="kArt foodCutout"
+        src={src}
+        alt={name + " illustration"}
+        loading="lazy"
+        decoding="async"
+        onError={() => fail(src)}
+      />
+    );
+  if (!vessel && (!localFood(n) || src))
     return <FoodImage name={name} category={category} className="kArt" />;
   const metal = "url(#" + id + ")";
   const food = /water|pani|पानी/.test(n)

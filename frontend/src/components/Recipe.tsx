@@ -1,3 +1,4 @@
+import { localDish } from "./foodCatalog";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BookOpen,
@@ -58,15 +59,6 @@ export function photoUrl(r: Partial<Recipe>, slot: string) {
     "?v=" +
     r.photos?.[slot]
   );
-}
-function localDish(title: string) {
-  return [
-    ["halwa", /^(gajar (ka |ki )?halwa|carrot halwa|गाजर का हलवा)$/i],
-    ["chai", /^(masala chai|मसाला चाय)$/i],
-    ["poha", /^(poha|पोहा)$/i],
-    ["dal", /^(dal tadka|दाल तड़का)$/i],
-    ["chaat", /^(samosa chaat|समोसा चाट)$/i],
-  ].find(([, re]) => (re as RegExp).test(title.trim()))?.[0];
 }
 export function Cover({ title }: { title: string }) {
   const photo = localDish(title);
@@ -194,12 +186,9 @@ export function Ingredients({
           index >= 0 &&
           (index === 500 ? optionalVisual?.(name) : visual(index))}
         <span className="ingredientName">
-          {!visual &&
-            s.complete &&
-            index >= 0 &&
-            !(s as Recipe).photos?.["i" + index] && (
-              <KitchenArt name={name} category={item?.category} />
-            )}
+          {!visual && s.complete && !(s as Recipe).photos?.["i" + index] && (
+            <KitchenArt name={name} category={item?.category} />
+          )}
           {!visual && index >= 0 && (s as Recipe).photos?.["i" + index] && (
             <img
               className="kArt"
@@ -377,7 +366,8 @@ export function Ingredients({
           </ul>
         </details>
       )}
-      {!s.ingredients.length &&
+      {!s.estimation.batch?.items.length &&
+        !s.ingredients.length &&
         !variables.length &&
         !s.estimation.unknown.length && (
           <p>Ingredients will appear here as you speak.</p>

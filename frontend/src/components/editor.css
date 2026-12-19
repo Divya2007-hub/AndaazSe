@@ -245,3 +245,15 @@
   max-width: 6em;
   overflow-wrap: anywhere;
 }
+
+/* Leave room around the cutout inside round editor and magazine thumbnails. */
+.kArt.foodCutout {
+  object-fit: contain;
+  background: white;
+  padding: 4px;
+  box-sizing: border-box;
+}
+.ingredientName .foodCutout,
+.zIngredient .foodCutout {
+  padding: 3px;
+}
