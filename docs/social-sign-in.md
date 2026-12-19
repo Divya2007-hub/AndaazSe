@@ -2,7 +2,7 @@
 
 Local password sign-in and registration remain available. Each social provider is optional. A provider appears only when its backend client ID and secret are set. No credentials are required from visitors.
 
-For local development open the website at http://127.0.0.1:5173. For production use the configured HTTPS APP_ORIGIN. Register a confidential web application with each provider you intend to use, using its exact callback URL. Replace the local origin below with APP_ORIGIN on your host. Some providers require an approved HTTPS domain or test accounts.
+For local development open the website at http://127.0.0.1:5173 or http://localhost:5173. Register both callback URLs as described in the [deployment guide](production.md). Google sign-in also checks the signed ID token, issuer, client audience, expiry and nonce. For production use the configured HTTPS APP_ORIGIN. Register a confidential web application with each provider you intend to use, using its exact callback URL. Replace the local origin below with APP_ORIGIN on your host. Some providers require an approved HTTPS domain or test accounts.
 
 | Provider | Backend environment variables | Local callback |
 | --- | --- | --- |

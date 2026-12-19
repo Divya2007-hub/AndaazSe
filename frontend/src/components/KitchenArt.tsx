@@ -1,5 +1,10 @@
 import { useId } from "react";
-import { Sprout } from "lucide-react";
+import { FoodImage } from "./FoodImage";
+export function localFood(name: string) {
+  return /^(?:water|pani|पानी|milk|doodh|दूध|oil|ghee|तेल|turmeric|haldi|हल्दी|chilli powder|paprika|cumin|cinnamon|masala|jeera|pepper|spice|cardamom|mustard seeds|sugar|salt|rice|flour|wheat flour|atta|चावल|चीनी|नमक|आटा|tomato(?:es)?|tamatar|टमाटर|onions?|pyaaz|प्याज|potato(?:es)?|aloo|आलू|carrots?|gajar|गाजर|chill?i|mirch|मिर्च|coriander|dhania|धनिया)$/i.test(
+    name.trim(),
+  );
+}
 
 export const vessels = [
   ["Small katori", "bowl", 0.61],
@@ -23,13 +28,17 @@ export const vessels = [
 export function KitchenArt({
   name,
   vessel = false,
+  category,
 }: {
   name: string;
   vessel?: boolean;
+  category?: string;
 }) {
   const id = useId(),
     n = name.toLowerCase(),
     v = vessels.find((x) => x[0] === name);
+  if (!vessel && !localFood(n))
+    return <FoodImage name={name} category={category} className="kArt" />;
   const metal = "url(#" + id + ")";
   const food = /water|pani|पानी/.test(n)
     ? "#9ed5de"
@@ -242,7 +251,7 @@ export function KitchenArt({
         ))}
       </>
     );
-  else return <Sprout aria-hidden className="kArt" color="var(--leaf)" />;
+  else return <FoodImage name={name} category={category} className="kArt" />;
   return (
     <svg className="kArt" viewBox="0 0 100 100" aria-hidden>
       <defs>

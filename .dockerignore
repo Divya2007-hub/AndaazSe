@@ -20,3 +20,5 @@ frontend/out
 **/.npmrc
 **/*.pem
 **/*.key
+**/client_secret*.json
+**/*.env

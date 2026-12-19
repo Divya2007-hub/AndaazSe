@@ -1,4 +1,5 @@
 import asyncio
+import os
 import time
 from uuid import UUID
 
@@ -6,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Response, WebSocket, WebSocketDisc
 
 from ..integrations.cloud import OptIn, reason
 from ..integrations.stream import stream
+from ..integrations.recording_budget import recording_budget
 
 
 def cloud_routes(cloud, read):
@@ -47,7 +49,14 @@ def cloud_routes(cloud, read):
             "http://localhost:5173",
             "http://127.0.0.1:8001",
         ) and not (
-            ws.url.scheme == "wss" and origin == "https://" + ws.headers.get("host", "")
+            (
+                os.getenv("ANDAAZ_ENV") == "production"
+                and origin == os.environ["APP_ORIGIN"]
+            )
+            or (
+                ws.url.scheme == "wss"
+                and origin == "https://" + ws.headers.get("host", "")
+            )
         ):
             await ws.close(code=1008)
             return
@@ -90,7 +99,7 @@ def cloud_routes(cloud, read):
                     return
                 if not data or len(data) > 6400 or len(data) % 2:
                     raise ValueError("Invalid PCM")
-                if count + len(data) > int(duration*32000):
+                if count + len(data) > int(duration * 32000):
                     raise ValueError("Recording limit reached")
                 count += len(data)
                 if count > 32000 * (time.monotonic() - started + 2):
@@ -110,7 +119,8 @@ def cloud_routes(cloud, read):
         try:
             duration = cloud.reserve(sid, "streams")
             cloud.flag(sid, "Transcribe", "Processing")
-            await asyncio.wait_for(stream(language, chunks(), send), duration + 12)
+            with recording_budget(cloud.path, duration):
+                await asyncio.wait_for(stream(language, chunks(), send), duration + 12)
         except WebSocketDisconnect:
             cloud.flag(sid, "Transcribe", "Disconnected")
         except Exception as exc:

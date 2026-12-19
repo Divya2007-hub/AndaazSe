@@ -275,6 +275,7 @@ def cookbook(path, read, cloud):
                         estimated=False,
                         note=note,
                     )
+                item.pop("upper",None)
                 item["decision"] = change.decision
                 item["status"] = "CONFIRMED" if item["quantity"] else "NEEDS_CONFIRMATION"
             state["estimation"]["batch"]["optional"] = [

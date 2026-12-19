@@ -1,0 +1,231 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadLaunchInputsAndStatus",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeImages",
+        "ec2:DescribeInstances",
+        "ec2:DescribeInstanceStatus",
+        "ec2:DescribeKeyPairs",
+        "ec2:DescribeSecurityGroups",
+        "ec2:DescribeSubnets",
+        "ec2:DescribeRouteTables",
+        "ec2:DescribeInstanceTypeOfferings"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-1"
+        }
+      }
+    },
+    {
+      "Sid": "UseDefaultVpc",
+      "Effect": "Allow",
+      "Action": "ec2:CreateSecurityGroup",
+      "Resource": "arn:aws:ec2:us-east-1:236779050703:vpc/vpc-090c45a2715d16904"
+    },
+    {
+      "Sid": "NewGroup",
+      "Effect": "Allow",
+      "Action": "ec2:CreateSecurityGroup",
+      "Resource": "arn:aws:ec2:us-east-1:236779050703:security-group/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Project": "AndaazSe"
+        }
+      }
+    },
+    {
+      "Sid": "ProjectIngress",
+      "Effect": "Allow",
+      "Action": "ec2:AuthorizeSecurityGroupIngress",
+      "Resource": "arn:aws:ec2:us-east-1:236779050703:security-group/*",
+      "Condition": {
+        "StringEquals": {
+          "ec2:ResourceTag/Project": "AndaazSe",
+          "ec2:Vpc": "arn:aws:ec2:us-east-1:236779050703:vpc/vpc-090c45a2715d16904"
+        }
+      }
+    },
+    {
+      "Sid": "ImportPublicKey",
+      "Effect": "Allow",
+      "Action": "ec2:ImportKeyPair",
+      "Resource": "arn:aws:ec2:us-east-1:236779050703:key-pair/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Project": "AndaazSe"
+        }
+      }
+    },
+    {
+      "Sid": "TagOnlyOnCreation",
+      "Effect": "Allow",
+      "Action": "ec2:CreateTags",
+      "Resource": [
+        "arn:aws:ec2:us-east-1:236779050703:key-pair/*",
+        "arn:aws:ec2:us-east-1:236779050703:security-group/*",
+        "arn:aws:ec2:us-east-1:236779050703:instance/*",
+        "arn:aws:ec2:us-east-1:236779050703:volume/*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "ec2:CreateAction": [
+            "RunInstances",
+            "ImportKeyPair",
+            "CreateSecurityGroup"
+          ],
+          "aws:RequestTag/Project": "AndaazSe"
+        },
+        "ForAllValues:StringEquals": {
+          "aws:TagKeys": [
+            "Project",
+            "Name"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "AmazonImages",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:us-east-1::image/ami-*",
+      "Condition": {
+        "StringEquals": {
+          "ec2:Owner": "amazon"
+        }
+      }
+    },
+    {
+      "Sid": "ProjectGroup",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:us-east-1:236779050703:security-group/*",
+      "Condition": {
+        "StringEquals": {
+          "ec2:ResourceTag/Project": "AndaazSe",
+          "ec2:Vpc": "arn:aws:ec2:us-east-1:236779050703:vpc/vpc-090c45a2715d16904"
+        }
+      }
+    },
+    {
+      "Sid": "ProjectKey",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:us-east-1:236779050703:key-pair/*",
+      "Condition": {
+        "StringEquals": {
+          "ec2:ResourceTag/Project": "AndaazSe",
+          "ec2:KeyPairName": "andaazse-deploy"
+        }
+      }
+    },
+    {
+      "Sid": "UseSubnet",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:us-east-1:236779050703:subnet/subnet-0b62ed17ad41674d7"
+    },
+    {
+      "Sid": "NewInterface",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:us-east-1:236779050703:network-interface/*",
+      "Condition": {
+        "StringEquals": {
+          "ec2:Subnet": "arn:aws:ec2:us-east-1:236779050703:subnet/subnet-0b62ed17ad41674d7"
+        }
+      }
+    },
+    {
+      "Sid": "SmallArmHost",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:us-east-1:236779050703:instance/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Project": "AndaazSe",
+          "ec2:InstanceType": "t4g.small",
+          "ec2:InstanceProfile": "arn:aws:iam::236779050703:instance-profile/AndaazSeRuntime",
+          "ec2:MetadataHttpTokens": "required",
+          "ec2:MetadataHttpEndpoint": "enabled",
+          "ec2:Tenancy": "default"
+        },
+        "NumericEquals": {
+          "ec2:MetadataHttpPutResponseHopLimit": 2
+        }
+      }
+    },
+    {
+      "Sid": "EncryptedRoot",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:us-east-1:236779050703:volume/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Project": "AndaazSe",
+          "ec2:VolumeType": "gp3"
+        },
+        "Bool": {
+          "ec2:Encrypted": "true"
+        },
+        "NumericEquals": {
+          "ec2:VolumeSize": 16
+        },
+        "NumericLessThanEqualsIfExists": {
+          "ec2:VolumeIops": 3000,
+          "ec2:VolumeThroughput": 125
+        }
+      }
+    },
+    {
+      "Sid": "ReadRuntimeRole",
+      "Effect": "Allow",
+      "Action": "iam:GetRole",
+      "Resource": "arn:aws:iam::236779050703:role/AndaazSeRuntime"
+    },
+    {
+      "Sid": "RuntimeProfile",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetInstanceProfile",
+        "iam:CreateInstanceProfile",
+        "iam:AddRoleToInstanceProfile"
+      ],
+      "Resource": "arn:aws:iam::236779050703:instance-profile/AndaazSeRuntime"
+    },
+    {
+      "Sid": "PassRuntimeToEC2Only",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::236779050703:role/AndaazSeRuntime",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "ec2.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "ProjectBudget",
+      "Effect": "Allow",
+      "Action": [
+        "budgets:ModifyBudget",
+        "budgets:ViewBudget"
+      ],
+      "Resource": "arn:aws:budgets::236779050703:budget/AndaazSe-Monthly"
+    },
+    {
+      "Sid": "ReadCreditsAndFreeTier",
+      "Effect": "Allow",
+      "Action": [
+        "billing:GetCredits",
+        "freetier:GetFreeTierUsage",
+        "freetier:GetAccountPlanState"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

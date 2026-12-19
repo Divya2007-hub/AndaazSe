@@ -95,6 +95,15 @@ def summarize(state, directions, ledger, unknown, estimates):
                 ),
                 D(0),
             )
+            spread = sum(
+                (
+                    metric(i["upper"], i["unit"])[0]
+                    - metric(i["quantity"], i["unit"])[0]
+                    for i in relevant
+                    if i.get("upper")
+                ),
+                D(0),
+            )
             suggested = any(i["estimated"] for i in relevant)
             value = fmt(total) if total else None
             note = ""
@@ -103,7 +112,7 @@ def summarize(state, directions, ledger, unknown, estimates):
                 if ref and ref["unit"] == "ml":
                     note = f"Suggested volume for this batch: {practical(ref['mean'], 'ml')} ml. Glass sizes vary."
                 unit = "glass" if total == 1 else "glasses"
-            if compatible:
+            if compatible and not spread:
                 target = practical(ref["mean"], unit)
                 low, high = map(D, ref["target"])
                 if vague and D(target) > total:
@@ -143,6 +152,7 @@ def summarize(state, directions, ledger, unknown, estimates):
                 {
                     "ingredient": name,
                     "quantity": value,
+                    **({"upper": fmt(total + spread)} if spread else {}),
                     "unit": unit,
                     "estimated": suggested,
                     "spoken_quantity": fmt(spoken_total) if spoken_total else None,
@@ -230,7 +240,35 @@ def finish_batch(batch, conversation, portions):
                 + item["note"]
             )
     candidates = {}
-    for rule in conversation.get("ratios", []):
+    # Directly spoken relative quantities take precedence over model ratios.
+    explicit = {}
+    for target, rows in groups.items():
+        for row in rows:
+            for anchor in groups:
+                if anchor == target:
+                    continue
+                sentence = row.get("phrase", "").casefold()
+                relative = re.search(
+                    r"\b(twice|half|double|three times) (?:as much )?"
+                    + re.escape(target)
+                    + r" (?:as|to) (?:the )?"
+                    + re.escape(anchor)
+                    + r"\b",
+                    sentence,
+                )
+                if relative:
+                    factor = {"twice": 2, "double": 2, "half": 0.5, "three times": 3}[
+                        relative[1]
+                    ]
+                    explicit[target] = (
+                        f"{target}|{anchor}|{factor}|Spoken proportion relative to {anchor}"
+                    )
+    rules = [
+        rule
+        for rule in conversation.get("ratios", [])
+        if canonical(rule.split("|")[0]) not in explicit
+    ]
+    for rule in [*explicit.values(), *rules]:
         fields = rule.split("|", 3)
         if len(fields) != 4:
             continue
@@ -247,6 +285,7 @@ def finish_batch(batch, conversation, portions):
         base, row = groups[anchor][0], groups[target][0]
         if (
             row["quantity"]
+            or base.get("upper")
             or not base["spoken_quantity"]
             or base["estimated"]
             or base["unit"] not in {"g", "ml", "cup", "tbsp", "tsp", "bowl"}

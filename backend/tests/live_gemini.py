@@ -69,8 +69,21 @@ def main():
             url + "/complete", json={"transcript": "End recording"}
         ).raise_for_status()
         recipe = c.get(url + "/final").raise_for_status().json()
+        if not recipe["reconciliation"].get("model"):
+            sys.exit(
+                "Whole-conversation inference unavailable. Deterministic fallback was used."
+            )
+        print("Whole conversation", recipe["reconciliation"]["model"])
         sugar = next(
             v for v in recipe["estimation"]["variables"] if v["ingredient"] == "sugar"
+        )
+        print(
+            "Result",
+            recipe["estimation"]["dish"],
+            recipe["ingredients"][0]["quantity"],
+            sugar["quantity"],
+            sugar["status"],
+            len(sugar["evidence"]),
         )
         if (
             recipe["ingredients"][0]["quantity"] != "1000"

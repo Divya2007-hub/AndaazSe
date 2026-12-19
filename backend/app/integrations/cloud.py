@@ -1,6 +1,7 @@
 """Local opt-in AWS boundary. No client or network request on startup."""
 
 import os
+import re
 import sqlite3
 import time
 from contextlib import contextmanager
@@ -31,13 +32,23 @@ def limit(name, default):
     return max(0, min(default, int(os.getenv(name, str(default)))))
 
 
+def allowed_identity(arn):
+    if os.getenv("ANDAAZ_ENV") != "production":
+        return arn == IDENTITY or (
+            not os.getenv("AWS_PROFILE") and ":assumed-role/" in arn
+        )
+    role = os.environ.get("ANDAAZ_AWS_ROLE_ARN", "")
+    match = re.fullmatch(r"arn:aws:iam::(\d{12}):role/(?:[^/]+/)*([\w+=,.@-]+)", role)
+    return bool(
+        match and arn.startswith(f"arn:aws:sts::{match[1]}:assumed-role/{match[2]}/")
+    )
+
+
 def aws_session():
     session = boto3.Session(region_name=os.getenv("AWS_REGION", "us-east-1"))
     sts = session.client("sts", config=config())
     arn = sts.get_caller_identity()["Arn"]
-    if arn != IDENTITY and not (
-        not os.getenv("AWS_PROFILE") and ":assumed-role/" in arn
-    ):
+    if not allowed_identity(arn):
         raise PermissionError("Unexpected AWS identity")
     return session
 
@@ -142,7 +153,11 @@ class Cloud:
                 "SELECT session,started,calls,input_tokens,output_tokens,audio_bytes,streams FROM usage_log WHERE session=?",
                 (key,),
             ).fetchone()
-            remaining = self.limits["seconds"] - row["audio_bytes"] / 32000 if kind == "streams" else self.limits["seconds"]
+            remaining = (
+                self.limits["seconds"] - row["audio_bytes"] / 32000
+                if kind == "streams"
+                else self.limits["seconds"]
+            )
             maximum = 90 if kind == "streams" else self.limits[kind]
             if remaining <= 0 or row[kind] >= maximum:
                 raise RuntimeError("Session limit reached")

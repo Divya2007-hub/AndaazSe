@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import hmac
 import os
+import re
 import secrets
 import sqlite3
 import time
@@ -49,13 +50,16 @@ def gateway(path, factory):
         """)
     production = os.getenv("ANDAAZ_ENV") == "production"
     origin = os.environ["APP_ORIGIN"] if production else "http://127.0.0.1:5173"
-    if production and not origin.startswith("https://"):
+    if production and not re.fullmatch(
+        r"https://[a-zA-Z0-9.-]+(?::[0-9]{1,5})?", origin
+    ):
         raise ValueError("HTTPS APP_ORIGIN required")
     allowed = {origin} if production else {origin, "http://localhost:5173"}
     cookie = "__Host-andaaz" if production else "andaaz"
     auth = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     from .social import install
-    install(auth,connection,origin,cookie,production,TTL,digest)
+
+    install(auth, connection, origin, cookie, production, TTL, digest)
     workspaces = {}
     busy = Counter()
     throttle = Counter()
@@ -203,15 +207,27 @@ def gateway(path, factory):
             return throttle[key] > limit
 
         if exceeded(ip, 360) or (
-            path in ("/auth/register", "/auth/login") and exceeded((ip, "auth"), 10)
+            (
+                path in ("/auth/register", "/auth/login")
+                or path.startswith("/auth/social/")
+            )
+            and exceeded((ip, "auth"), 20 if path.startswith("/auth/social/") else 10)
         ):
             return await deny(429)
         token = digest(conn.cookies.get(cookie, ""))
         scope.setdefault("state", {})["token"] = token
         public = (
-            (path.startswith("/auth/social/") or path in ("/auth/providers","/auth/me", "/auth/login", "/auth/logout", "/auth/register", "/health"))
-            and not socket
-        )
+            path.startswith("/auth/social/")
+            or path
+            in (
+                "/auth/providers",
+                "/auth/me",
+                "/auth/login",
+                "/auth/logout",
+                "/auth/register",
+                "/health",
+            )
+        ) and not socket
         target = auth
         if not public:
             user = owner(token)
@@ -245,7 +261,15 @@ def gateway(path, factory):
                 if msg["type"] == "http.disconnect":
                     return
                 body.extend(msg["body"])
-                if len(body) > (8192 if public else 64*1024*1024 if path.endswith("/audio") and "/recordings/" in path else 12000000 if path.endswith("/documents") or "/photos/" in path else 512000):
+                if len(body) > (
+                    8192
+                    if public
+                    else 64 * 1024 * 1024
+                    if path.endswith("/audio") and "/recordings/" in path
+                    else 12000000
+                    if path.endswith("/documents") or "/photos/" in path
+                    else 512000
+                ):
                     return await deny(413)
                 if not msg.get("more_body"):
                     break

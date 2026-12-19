@@ -77,6 +77,9 @@ export type Projection = {
       ids: string[];
       recorded: string[];
       spoken_quantity?: string;
+      upper?: string;
+      role?: "required" | "conditional" | "optional";
+      category?: string;
       decision?: string;
     }[];
     optional: { ingredient: string; quantity: string; unit: string }[];

@@ -31,6 +31,7 @@ export function projectRecipe(s: State, draft: Partial<Recipe>): Recipe {
           return {
             ...item,
             estimated: false,
+            upper: undefined,
             quantity: c.quantity || undefined,
             unit: c.unit,
             ingredient: c.ingredient,
@@ -213,7 +214,7 @@ export function IngredientNode({
   const art = r.photos?.[slot] ? (
     <img className="kArt" src={photoUrl(r, slot)} alt="" />
   ) : (
-    <KitchenArt name={item.ingredient} />
+    <KitchenArt name={item.ingredient} category={item.category} />
   );
   const edit = (
     decision: Change["decision"],
@@ -237,7 +238,7 @@ export function IngredientNode({
         {art}
         <span>{label}</span>
       </button>
-      {item.estimated && (
+      {item.estimated && !item.upper && (
         <div className="decide">
           <button type="button" onClick={() => edit("accepted")}>
             Accept
@@ -254,7 +255,14 @@ export function IngredientNode({
             <div>
               {label}
               <br />
-              {item.phrase}
+              {item.upper
+                ? item.quantity +
+                  "–" +
+                  item.upper +
+                  " " +
+                  item.unit +
+                  " · Enter a single value to replace this range."
+                : item.phrase}
             </div>
           </div>
           <PhotoPicker r={r} slot={slot} update={update} />
@@ -289,7 +297,7 @@ function MeasureForm({
   refresh: (s: State) => void;
 }) {
   const [name, rename] = useState(item.ingredient),
-    [q, amount] = useState(item.quantity || ""),
+    [q, amount] = useState(item.upper ? "" : item.quantity || ""),
     [unit, setUnit] = useState(item.unit || ""),
     [utensil, pick] = useState(prior?.utensil || ""),
     [capacity, size] = useState(prior?.capacity || ""),

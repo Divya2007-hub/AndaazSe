@@ -45,7 +45,7 @@ export function Account() {
         }}
       >
         <label>
-          Username
+          Username or email
           <input
             required
             name="name"
@@ -110,19 +110,20 @@ export function Account() {
         <a
           key={key}
           className="btn outline"
+          style={{ width: "100%", marginTop: 12, justifyContent: "center" }}
           href={
             "/api/auth/social/" +
             key +
             "?destination=" +
-            encodeURIComponent(location.pathname)
+            encodeURIComponent(location.pathname) +
+            (location.hostname === "localhost" ? "&local=true" : "")
           }
         >
-          Continue with{" "}
-          {key === "github"
-            ? "GitHub"
-            : key === "google"
-              ? "Google"
-              : "Microsoft"}
+          {key === "google"
+            ? "Sign in with Google"
+            : key === "github"
+              ? "Continue with GitHub"
+              : "Continue with Microsoft"}
         </a>
       ))}
     </section>

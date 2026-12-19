@@ -163,6 +163,30 @@ def test_provider_flow_with_mock_exchange(tmp_path, monkeypatch, provider):
             in c.get(callback, params=dict(state="bad", code="x")).headers["location"]
         )
 
+        if provider == "google":
+            import jwt, time
+            from types import SimpleNamespace
+            from cryptography.hazmat.primitives.asymmetric import rsa
+
+            key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+            monkeypatch.setattr(
+                social.GOOGLE_KEYS,
+                "get_signing_key_from_jwt",
+                lambda _: SimpleNamespace(key=key.public_key()),
+            )
+            token = jwt.encode(
+                dict(
+                    iss="https://accounts.google.com",
+                    sub="example",
+                    aud="fixture",
+                    exp=int(time.time()) + 120,
+                    iat=int(time.time()),
+                    nonce=params["nonce"][0],
+                ),
+                key,
+                algorithm="RS256",
+            )
+
         class Remote:
             def __init__(self, **kw):
                 pass
@@ -184,6 +208,8 @@ def test_provider_flow_with_mock_exchange(tmp_path, monkeypatch, provider):
                 return self
 
             def json(self):
+                if provider == "google":
+                    return {"id_token": token}
                 return {"access_token": "stub", "sub": "example", "id": 1}
 
         monkeypatch.setattr(social.httpx, "Client", Remote)

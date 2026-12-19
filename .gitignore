@@ -18,3 +18,9 @@ next-env.d.ts
 media/
 *.webm
 *.db*
+client_secret*.json
+*.pem
+*.key
+*.env
+!*.env.example
+output/pdf/

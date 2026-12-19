@@ -9,6 +9,7 @@ from uuid import uuid4
 from urllib.parse import urlencode
 
 import httpx
+import jwt
 from fastapi import HTTPException, Request
 from fastapi.responses import RedirectResponse
 
@@ -38,6 +39,28 @@ PROVIDERS = {
 }
 
 
+GOOGLE_KEYS = jwt.PyJWKClient("https://www.googleapis.com/oauth2/v3/certs", timeout=8)
+
+
+def google_subject(token, client_id, nonce):
+    key = GOOGLE_KEYS.get_signing_key_from_jwt(token)
+    claims = jwt.decode(
+        token,
+        key.key,
+        algorithms=["RS256"],
+        audience=client_id,
+        issuer=["https://accounts.google.com", "accounts.google.com"],
+        options={"require": ["iss", "aud", "sub", "iat", "exp", "nonce"]},
+    )
+    if (
+        claims.get("azp", client_id) != client_id
+        or not isinstance(claims["nonce"], str)
+        or not secrets.compare_digest(claims["nonce"].encode(), nonce.encode())
+    ):
+        raise ValueError("Invalid Google identity")
+    return claims["sub"]
+
+
 def credentials(provider):
     return tuple(
         os.getenv(provider.upper() + suffix, "").strip()
@@ -56,14 +79,24 @@ def install(auth, connection, origin, cookie, secure, ttl, digest):
     def providers():
         return [key for key in PROVIDERS if all(credentials(key))]
 
-    def callback(key):
-        return origin + "/api/auth/social/" + key + "/callback"
+    def site(state):
+        # The random state is stored hashed and binds both legs to one allowlisted origin.
+        return (
+            "http://localhost:5173"
+            if not secure and state.startswith("localhost.")
+            else origin
+        )
+
+    def callback(key, state):
+        return site(state) + "/api/auth/social/" + key + "/callback"
 
     @auth.get("/auth/social/{provider}")
-    def begin(provider: str, destination: str = "/studio"):
+    def begin(provider: str, destination: str = "/studio", local: bool = False):
         if provider not in providers():
             raise HTTPException(404, "Sign-in unavailable")
-        state = secrets.token_urlsafe(32)
+        state = ("localhost." if local and not secure else "") + secrets.token_urlsafe(
+            32
+        )
         verifier = secrets.token_urlsafe(48)
         challenge = (
             base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
@@ -91,8 +124,13 @@ def install(auth, connection, origin, cookie, secure, ttl, digest):
                     client_id=credentials(provider)[0],
                     scope=scope,
                     response_type="code",
-                    redirect_uri=callback(provider),
+                    redirect_uri=callback(provider, state),
                     state=state,
+                    **(
+                        {"nonce": digest("nonce:" + verifier)}
+                        if provider == "google"
+                        else {}
+                    ),
                     code_challenge=challenge,
                     code_challenge_method="S256",
                 )
@@ -111,7 +149,7 @@ def install(auth, connection, origin, cookie, secure, ttl, digest):
 
     @auth.get("/auth/social/{provider}/callback")
     def complete(request: Request, provider: str, state: str = "", code: str = ""):
-        failure = RedirectResponse(origin + "/studio?signin=failed", 303)
+        failure = RedirectResponse(site(state) + "/studio?signin=failed", 303)
         if (
             provider not in providers()
             or not state
@@ -131,7 +169,7 @@ def install(auth, connection, origin, cookie, secure, ttl, digest):
         client_id, secret = credentials(provider)
         try:
             with httpx.Client(timeout=12) as client:
-                token = (
+                tokens = (
                     client.post(
                         token_url,
                         data=dict(
@@ -139,22 +177,40 @@ def install(auth, connection, origin, cookie, secure, ttl, digest):
                             code=code,
                             client_id=client_id,
                             client_secret=secret,
-                            redirect_uri=callback(provider),
+                            redirect_uri=callback(provider, state),
                             code_verifier=row[0],
                         ),
                         headers={"Accept": "application/json"},
                     )
                     .raise_for_status()
-                    .json()["access_token"]
+                    .json()
                 )
                 subject = (
-                    client.get(profile, headers={"Authorization": "Bearer " + token})
-                    .raise_for_status()
-                    .json()[field]
+                    google_subject(
+                        tokens["id_token"], client_id, digest("nonce:" + row[0])
+                    )
+                    if provider == "google"
+                    else (
+                        client.get(
+                            profile,
+                            headers={
+                                "Authorization": "Bearer " + tokens["access_token"]
+                            },
+                        )
+                        .raise_for_status()
+                        .json()[field]
+                    )
                 )
                 if not isinstance(subject, (str, int)) or not subject:
                     return failure
-        except (httpx.HTTPError, KeyError, ValueError, TypeError):
+        except (
+            httpx.HTTPError,
+            KeyError,
+            ValueError,
+            TypeError,
+            jwt.PyJWTError,
+            OSError,
+        ):
             return failure
         session = secrets.token_urlsafe(32)
         with connection() as db, db:
@@ -186,7 +242,7 @@ def install(auth, connection, origin, cookie, secure, ttl, digest):
                 "INSERT INTO tokens VALUES(?,?,?)",
                 (digest(session), uid, int(time.time()) + ttl),
             )
-        response = RedirectResponse(origin + row[1] + "?signin=ok", 303)
+        response = RedirectResponse(site(state) + row[1] + "?signin=ok", 303)
         response.delete_cookie(cookie + "-oauth", secure=secure)
         response.set_cookie(
             cookie, session, max_age=ttl, httponly=True, secure=secure, samesite="lax"

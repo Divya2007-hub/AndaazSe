@@ -8,7 +8,8 @@ import {
   X,
   ChefHat,
 } from "lucide-react";
-import { KitchenArt } from "./KitchenArt";
+import { KitchenArt, localFood } from "./KitchenArt";
+import { FoodImage, CreditLink } from "./FoodImage";
 import type { State, Recipe, Entry } from "../types";
 
 export function Dialog({
@@ -58,19 +59,31 @@ export function photoUrl(r: Partial<Recipe>, slot: string) {
     r.photos?.[slot]
   );
 }
+function localDish(title: string) {
+  return [
+    ["halwa", /^(gajar (ka |ki )?halwa|carrot halwa|गाजर का हलवा)$/i],
+    ["chai", /^(masala chai|मसाला चाय)$/i],
+    ["poha", /^(poha|पोहा)$/i],
+    ["dal", /^(dal tadka|दाल तड़का)$/i],
+    ["chaat", /^(samosa chaat|समोसा चाट)$/i],
+  ].find(([, re]) => (re as RegExp).test(title.trim()))?.[0];
+}
 export function Cover({ title }: { title: string }) {
-  return /gajar (ka |ki )?halwa|carrot halwa|गाजर का हलवा/i.test(title) ? (
+  const photo = localDish(title);
+  return photo ? (
     <img
       className="cover"
-      src="/halwa.webp"
-      alt="Gajar ka halwa in a brass bowl, illustrated serving suggestion"
+      src={"/" + photo + ".webp"}
+      alt={title + " · illustrative serving suggestion"}
     />
   ) : (
-    <div className="cover blankCover" aria-hidden>
-      <img src="/sprig.svg" alt="" />
-      <BookOpen size={55} strokeWidth={1.25} />
-      <img src="/sprig.svg" alt="" />
-    </div>
+    <FoodImage name={title} dish className="cover">
+      <div className="cover blankCover" aria-hidden>
+        <img src="/sprig.svg" alt="" />
+        <BookOpen size={55} strokeWidth={1.25} />
+        <img src="/sprig.svg" alt="" />
+      </div>
+    </FoodImage>
   );
 }
 export function Heading({
@@ -90,6 +103,9 @@ export function Heading({
       <div>
         <div className="eyebrow">{r.category || "Family recipe"}</div>
         <h1>{r.title || "Name your recipe"}</h1>
+        {r.title && !r.photos?.cover && !localDish(r.title) && (
+          <CreditLink name={r.title} dish />
+        )}
         {r.family && (
           <p className="byline">
             From the kitchen of <em>{r.family}</em>
@@ -116,7 +132,9 @@ export function Heading({
     </div>
   );
 }
-export function amount(q?: string, u?: string) {
+export function amount(q?: string, u?: string, upper?: string) {
+  if (q && upper)
+    return q + "–" + upper + " " + (u === "piece" ? "pieces" : u || "");
   if (!q) return "";
   const n = Number(q);
   if (u === "piece" && n < 1)
@@ -165,6 +183,7 @@ export function Ingredients({
     note = "",
     index = -1,
   ) {
+    const item = s.estimation.batch?.items[index];
     const ref = s.estimation.ledger[name]?.reference;
     return (
       <li
@@ -178,7 +197,9 @@ export function Ingredients({
           {!visual &&
             s.complete &&
             index >= 0 &&
-            !(s as Recipe).photos?.["i" + index] && <KitchenArt name={name} />}
+            !(s as Recipe).photos?.["i" + index] && (
+              <KitchenArt name={name} category={item?.category} />
+            )}
           {!visual && index >= 0 && (s as Recipe).photos?.["i" + index] && (
             <img
               className="kArt"
@@ -187,6 +208,14 @@ export function Ingredients({
             />
           )}
           {name || "Ingredient"}
+          {item && (
+            <small
+              className="block font-normal"
+              style={{ textTransform: "capitalize" }}
+            >
+              {item.role || "required"}
+            </small>
+          )}
           {note && <small className="block font-normal">{note}</small>}
           {!visual &&
             index >= 0 &&
@@ -201,7 +230,7 @@ export function Ingredients({
             )}
         </span>
         <div className="measure">
-          {amount(q, u) ||
+          {amount(q, u, item?.upper) ||
             (/to taste|स्वाद अनुसार|स्वादानुसार|as required/i.test(phrase)
               ? "Adjust to taste"
               : "Quantity needed")}
@@ -307,6 +336,26 @@ export function Ingredients({
           </>
         )}
       </ul>
+      {s.complete &&
+        s.estimation.batch?.items.some(
+          (i, n) =>
+            !localFood(i.ingredient) && !(s as Recipe).photos?.["i" + n],
+        ) && (
+          <details>
+            <summary>Illustration sources</summary>
+            <small>
+              Category icons appear when a verified reference photo is
+              unavailable.
+            </small>
+            {s.estimation.batch.items.map(
+              (i, n) =>
+                !localFood(i.ingredient) &&
+                !(s as Recipe).photos?.["i" + n] && (
+                  <CreditLink key={n} name={i.ingredient} />
+                ),
+            )}
+          </details>
+        )}
       {s.complete && !!s.estimation.batch?.optional.length && (
         <details>
           <summary>Other ingredients to consider</summary>

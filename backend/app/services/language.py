@@ -131,6 +131,7 @@ NUM.update(
         for alias in words.split()
     }
 )
+NUM.update({"सवा":"1.25","sava":"1.25","sawa":"1.25","पौना":"0.75","pauna":"0.75","पौने":"0.75","paune":"0.75","पांच":"5","पाँच":"5","डेढ़":"1.5","डेढ":"1.5"})
 NUM.update({"तीस": "30", "thirty": "30", "tees": "30"})
 NUM.update(
     {
@@ -411,6 +412,11 @@ class Local:
             text,
         ):
             return make("ignore", "Household conversation")
+        from .quantities import SERVE, usage
+        if SERVE.search(text) and (not names or re.search(r"^(?:pour|serve|transfer|plate|निकाल)",text)):
+            return make("instruction", "Serving or equipment")
+        if usage(text) != "required" or re.search(r"\d+\s*(?:to|से|se|–|-)\s*\d+",text):
+            return make("instruction","Review conditional or ranged amount",True)
         if re.search(CHANGE, text) and q:
             name = name or last
             lots = [x for x in ctx["lots"] if x["ingredient"] == name]

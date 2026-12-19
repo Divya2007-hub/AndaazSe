@@ -1,0 +1,12 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "AWS": "arn:aws:iam::236779050703:user/andaazse-developer"
+      },
+      "Action": "sts:AssumeRole"
+    }
+  ]
+}

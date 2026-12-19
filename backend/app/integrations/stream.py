@@ -31,8 +31,19 @@ async def stream(language, chunks, emit):
         env={
             k: v
             for k, v in os.environ.items()
-            if k.upper()
-            not in {"GEMINI_API_KEY", "GOOGLE_API_KEY", "ANDAAZ_OLLAMA_KEY"}
+            if k.upper().startswith("AWS_")
+            or k.upper()
+            in {
+                "ANDAAZ_ENV",
+                "ANDAAZ_AWS_ROLE_ARN",
+                "PATH",
+                "SYSTEMROOT",
+                "HOME",
+                "USERPROFILE",
+                "TEMP",
+                "TMP",
+                "NODE_EXTRA_CA_CERTS",
+            }
         },
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,

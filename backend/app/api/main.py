@@ -45,6 +45,11 @@ def create_workspace(path):
     def health():
         return {"status": "ok"}
 
+    @app.get("/food-image")
+    def food_image(name: str, dish: bool = False):
+        from ..integrations.food_images import resolve
+        return resolve(path, name, dish)
+
     @app.get("/sessions")
     def sessions():
         from contextlib import closing

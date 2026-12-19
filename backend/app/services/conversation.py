@@ -102,6 +102,12 @@ def recover(records, state, catalog=()):
         parts = [part for part in BOUNDARY.split(phrase) if part.strip()]
         for index, part in enumerate(parts):
             text = clean(part)
+            from .quantities import SERVE
+            if SERVE.search(text) and not foods(text):
+                previous, fragment = None, ""
+                if outcome == "pending":
+                    covered.append(pid)
+                continue
             if FILLER.fullmatch(text):
                 if outcome == "pending":
                     covered.append(pid)
@@ -131,6 +137,16 @@ def recover(records, state, catalog=()):
                             names = [after[0] if after else before[-1]]
                             break
             q, unit, approx = measure(text)
+            from .quantities import usage,bind
+            bound = {}
+            if len(names)==1:
+                noun = next((t for t in text.split() if names[0] in foods(t)),names[0])
+                bound=bind(text,noun)
+                if SERVE.search(text) and not bound:
+                    previous,fragment=None,""
+                    continue
+                if bound and (not q or bound.get("upper")):
+                    q,unit=bound["quantity"],bound["unit"]
             name = (
                 names[-1]
                 if names
@@ -219,6 +235,9 @@ def recover(records, state, catalog=()):
                 )
                 previous = {
                     "id": key,
+                    "segment": segment,
+                    "role": usage(text),
+                    "upper": bound.get("upper"),
                     "ingredient": name,
                     "phrase": part,
                     "quantity": q,

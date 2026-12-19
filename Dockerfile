@@ -9,7 +9,7 @@ RUN npm --prefix frontend run build
 
 FROM python:3.13-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHON_DOTENV_DISABLED=1 \
-    ANDAAZ_ENV=production ANDAAZ_DB=/data/andaaz.sqlite ANDAAZ_PROVIDER=local \
+    ANDAAZ_ENV=production ANDAAZ_DB=/data/andaaz.sqlite ANDAAZ_PROVIDER=gemini \
     AWS_REGION=us-east-1
 WORKDIR /srv
 COPY backend/requirements.txt .

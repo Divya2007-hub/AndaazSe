@@ -7,7 +7,7 @@ from starlette.exceptions import HTTPException
 from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
 
-from .api.main import app as api
+import re
 
 if os.getenv("ANDAAZ_ENV") != "production" or any(
     os.getenv(k)
@@ -17,17 +17,37 @@ if os.getenv("ANDAAZ_ENV") != "production" or any(
         "AWS_ACCESS_KEY_ID",
         "AWS_SECRET_ACCESS_KEY",
         "AWS_SHARED_CREDENTIALS_FILE",
+        "AWS_SESSION_TOKEN",
+        "AWS_CONFIG_FILE",
     )
 ):
     raise RuntimeError(
         "Production requires workload credentials and ANDAAZ_ENV=production"
     )
 
+if not re.fullmatch(
+    r"arn:aws:iam::[0-9]{12}:role/(?:[^/]+/)*[\w+=,.@-]+",
+    os.getenv("ANDAAZ_AWS_ROLE_ARN", ""),
+):
+    raise RuntimeError("Set ANDAAZ_AWS_ROLE_ARN to the attached workload role")
+if not os.environ.get("ANDAAZ_DB", "").startswith("/data/"):
+    raise RuntimeError("Mount persistent storage at /data and set ANDAAZ_DB")
+if bool(os.getenv("GOOGLE_CLIENT_ID")) != bool(os.getenv("GOOGLE_CLIENT_SECRET")):
+    raise RuntimeError("Incomplete Google OAuth credentials")
+
+from .api.main import app as api
 from pathlib import Path
-import re,base64,hashlib
-root=Path("frontend/dist")
-assets=StaticFiles(directory=root)
-hashes=" ".join("'sha256-"+base64.b64encode(hashlib.sha256(body).digest()).decode()+"'" for body in re.findall(rb"<script[^>]*>(.*?)</script>",(root/"index.html").read_bytes(),re.S) if body)
+import base64, hashlib
+
+root = Path("frontend/dist")
+assets = StaticFiles(directory=root)
+hashes = " ".join(
+    "'sha256-" + base64.b64encode(hashlib.sha256(body).digest()).decode() + "'"
+    for body in re.findall(
+        rb"<script[^>]*>(.*?)</script>", (root / "index.html").read_bytes(), re.S
+    )
+    if body
+)
 
 
 async def app(scope, receive, send):
@@ -47,7 +67,9 @@ async def app(scope, receive, send):
                 {
                     "Content-Security-Policy": "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' "
                     + os.environ["APP_ORIGIN"].replace("https://", "wss://")
-                    + "; script-src 'self' "+hashes+"; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
+                    + "; script-src 'self' "
+                    + hashes
+                    + "; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
                     "Permissions-Policy": "camera=(), microphone=(self), geolocation=()",
                     "Referrer-Policy": "no-referrer",
                     "X-Content-Type-Options": "nosniff",

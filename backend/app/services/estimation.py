@@ -173,7 +173,10 @@ def project(state, refs, settings, profile, unknown):
     for direction in directions:
         edit = settings.get("edits", {}).get(direction["id"])
         if edit:
-            direction.update(edit, status="CONFIRMED")
+            direction.update(edit, status="CONFIRMED", upper=None)
+    # Optional and conditional amounts are separate from consumed ingredients.
+    extras = [d for d in directions if d.get("role") in ("optional","conditional")]
+    directions = [d for d in directions if d not in extras]
     # A package count and its stated weight describe the same batch.
     packet_counts = {}
     for d in directions:
@@ -301,8 +304,9 @@ def project(state, refs, settings, profile, unknown):
     }
     from .batch import spoken_scales, summarize
 
-    spoken_scales([*directions, *explicit], confirmed, units)
-    known_scales(directions, confirmed, units, profile)
+    fixed = [d for d in directions if not d.get("upper")]
+    spoken_scales([*fixed, *explicit], confirmed, units)
+    known_scales(fixed, confirmed, units, profile)
     for name, count in packet_counts.items():
         confirmed[name + " packets"] = count
         units[name + " packets"] = "piece"
@@ -506,6 +510,8 @@ def project(state, refs, settings, profile, unknown):
     from .batch import finish_batch
 
     finish_batch(batch, conversation, portions)
+    from .quantities import decorate
+    decorate(batch, extras, conversation)
     resolved = {
         pid: item
         for item in batch["items"]

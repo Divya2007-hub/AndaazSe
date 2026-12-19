@@ -1,0 +1,51 @@
+name: andaazse
+services:
+  api:
+    build:
+      context: ..
+    image: andaazse:production
+    restart: unless-stopped
+    env_file:
+      - path: ${ANDAAZ_RUNTIME_ENV:-/etc/andaazse/runtime.env}
+        format: raw
+    environment:
+      APP_ORIGIN: https://${ANDAAZ_DOMAIN:?set ANDAAZ_DOMAIN}
+      FORWARDED_ALLOW_IPS: 172.29.87.2
+    volumes:
+      - kitchen:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks:
+      kitchen_net:
+        ipv4_address: 172.29.87.3
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      ANDAAZ_DOMAIN: ${ANDAAZ_DOMAIN:?set ANDAAZ_DOMAIN}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - proxy_config:/config
+    networks:
+      kitchen_net:
+        ipv4_address: 172.29.87.2
+networks:
+  kitchen_net:
+    ipam:
+      config:
+        - subnet: 172.29.87.0/24
+volumes:
+  kitchen:
+  certificates:
+  proxy_config:

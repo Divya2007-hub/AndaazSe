@@ -18,7 +18,8 @@ export function sections(r: Recipe) {
     ? r.estimation.batch.items.map((i) =>
         [
           i.ingredient,
-          amount(i.quantity, i.unit) || "Unconfirmed",
+          amount(i.quantity, i.unit, i.upper) || "Unconfirmed",
+          i.role,
           i.estimated
             ? "Suggested"
             : i.decision === "accepted"
@@ -204,8 +205,11 @@ async function pdf(r: Recipe) {
       if (section[0] === "Ingredients" && i && r.estimation.batch) {
         const item = r.estimation.batch.items[i - 1];
         const cols = [
-          item.ingredient,
-          amount(item.quantity, item.unit) || "—",
+          item.ingredient +
+            (item.role && item.role !== "required"
+              ? " (" + item.role + ")"
+              : ""),
+          amount(item.quantity, item.unit, item.upper) || "—",
           item.estimated
             ? "AI suggestion"
             : !item.quantity

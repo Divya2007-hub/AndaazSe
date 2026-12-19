@@ -20,6 +20,7 @@ import {
   Utensils,
 } from "lucide-react";
 import Flip from "react-pageflip";
+import { FoodImage } from "../components/FoodImage";
 import { photoUrl } from "../components/Recipe";
 import { sections, Export } from "../components/Export";
 import { Start } from "../components/Layout";
@@ -56,7 +57,7 @@ function art(title: string) {
     /dal tadka|दाल तड़का/i,
     /samosa chaat|समोसा चाट/i,
   ].findIndex((re) =>
-    new RegExp("(?:" + re.source + ")$", "i").test(title.trim()),
+    new RegExp("^(?:" + re.source + ")$", "i").test(title.trim()),
   );
   const [paper, pop, ink] =
     palettes[
@@ -334,7 +335,9 @@ function Reader({ r, close }: { r: Recipe; close: () => void }) {
               }
             />
           ) : (
-            <Utensils size="58%" strokeWidth={1} />
+            <FoodImage name={r.title} dish>
+              <Utensils size="58%" strokeWidth={1} />
+            </FoodImage>
           )}
         </div>
         <img
@@ -718,7 +721,9 @@ function Thumb({ r }: { r: Recipe }) {
           alt=""
         />
       ) : (
-        <Utensils size={20} />
+        <FoodImage name={r.title} dish>
+          <Utensils size={20} />
+        </FoodImage>
       )}
     </span>
   );
