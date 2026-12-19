@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
   Apple,
+  CakeSlice,
   Bean,
   Carrot,
   CookingPot,
@@ -10,7 +11,6 @@ import {
   Milk,
   Nut,
   Package,
-  Utensils,
   Wheat,
   Flame,
 } from "lucide-react";
@@ -25,6 +25,7 @@ type Credit = {
 };
 const pending = new Map<string, Promise<Credit>>();
 const icons: Record<string, typeof Apple> = {
+  dessert: CakeSlice,
   fruit: Apple,
   vegetable: Carrot,
   grain: Wheat,
@@ -38,6 +39,12 @@ const icons: Record<string, typeof Apple> = {
   packaged: Package,
 };
 const aliases: Record<string, string> = {
+  पोहा: "flattened rice",
+  poha: "flattened rice",
+  "rice flakes": "flattened rice",
+  मूंगफली: "peanuts",
+  मूँगफली: "peanuts",
+  moongfali: "peanuts",
   केला: "banana",
   केले: "banana",
   kela: "banana",
@@ -56,6 +63,18 @@ const aliases: Record<string, string> = {
   नींबू: "lemon",
 };
 const symbols: Record<string, string> = {
+  "flattened rice": "🌾",
+  oats: "🌾",
+  "instant noodles": "🍜",
+  "maggi noodles": "🍜",
+  yogurt: "🥛",
+  milk: "🥛",
+  noodles: "🍜",
+  salt: "🧂",
+  cheese: "🧀",
+  rice: "🍚",
+  carrot: "🥕",
+  peanut: "🥜",
   banana: "🍌",
   bananas: "🍌",
   strawberry: "🍓",
@@ -143,7 +162,7 @@ export function FoodImage({
     );
   }
   if (children) return <>{children}</>;
-  const Icon = icons[category] || (dish ? CookingPot : Utensils);
+  const Icon = icons[category] || (dish ? CookingPot : Package);
   if (!dish && symbols[term])
     return (
       <span

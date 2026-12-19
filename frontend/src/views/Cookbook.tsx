@@ -65,6 +65,11 @@ export function Cookbook() {
   return (
     <Suspense fallback={<p className="wrap">Opening your cookbook…</p>}>
       <Magazine
+        update={(recipe) =>
+          set((old) =>
+            old?.map((r) => (r.session_id === recipe.session_id ? recipe : r)),
+          )
+        }
         {...{
           data,
           list,

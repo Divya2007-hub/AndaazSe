@@ -10406,5 +10406,87 @@
       "fried",
       "stir-fry"
     ]
+  },
+  {
+    "id": "fruit-blend-unl",
+    "dish": "Strawberry Banana Smoothie",
+    "aliases": [
+      "Banana Strawberry Smoothie",
+      "Strawberry and Banana Smoothie",
+      "स्ट्रॉबेरी बनाना स्मूदी"
+    ],
+    "region": "US",
+    "cuisine": "American",
+    "method": "blend",
+    "servings": 3,
+    "main": "banana",
+    "secondary": [
+      "strawberry"
+    ],
+    "ingredients": {
+      "banana": {
+        "quantity": 1,
+        "unit": "piece"
+      },
+      "strawberry": {
+        "quantity": 2,
+        "unit": "cup"
+      },
+      "milk": {
+        "quantity": 160,
+        "unit": "ml"
+      },
+      "yogurt": {
+        "quantity": 1,
+        "unit": "cup"
+      }
+    },
+    "source": "University of Nebraska–Lincoln",
+    "url": "https://food.unl.edu/recipe/strawberry-banana-smoothie/",
+    "provenance": "published",
+    "quality": 0.9,
+    "validation": "validated",
+    "notes": "Frozen strawberries, vanilla yogurt and 2/3 cup milk."
+  },
+  {
+    "id": "fruit-blend-ds",
+    "dish": "Strawberry Banana Smoothie",
+    "aliases": [
+      "Banana Strawberry Smoothie",
+      "Strawberry and Banana Smoothie",
+      "स्ट्रॉबेरी बनाना स्मूदी"
+    ],
+    "region": "US",
+    "cuisine": "American",
+    "method": "blend",
+    "servings": 2,
+    "main": "banana",
+    "secondary": [
+      "strawberry"
+    ],
+    "ingredients": {
+      "banana": {
+        "quantity": 1,
+        "unit": "piece"
+      },
+      "strawberry": {
+        "quantity": 2,
+        "unit": "cup"
+      },
+      "milk": {
+        "quantity": 120,
+        "unit": "ml"
+      },
+      "yogurt": {
+        "quantity": 0.5,
+        "unit": "cup"
+      }
+    },
+    "source": "Downshiftology",
+    "url": "https://downshiftology.com/recipes/strawberry-banana-smoothie/",
+    "provenance": "published",
+    "quality": 0.9,
+    "validation": "validated",
+    "notes": "Fresh strawberries, frozen banana, Greek yogurt and 1/2 cup milk."
   }
 ]

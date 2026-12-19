@@ -41,7 +41,11 @@ def weighted(rows):
 
 
 def rank(refs, dish, names, stages, region="", servings=None):
-    name = (dish or "").casefold()
+    def normalize_title(value):
+        value = re.sub(r"[-–—&]+", " ", value.casefold())
+        return re.sub(r"^(?:(?:a|an|the|homemade|home made) )+", "", " ".join(value.split()))
+
+    name = normalize_title(dish or "")
     # A translated gloss in a generated title should not hide an exact catalog alias.
     titles = {name, re.sub(r"\s*\([^()]*\)\s*$", "", name).strip()}
     methods = set(" ".join(stages).lower().split())
@@ -50,7 +54,7 @@ def rank(refs, dish, names, stages, region="", servings=None):
     dishes = {n: {r.dish for r in refs if n in r.ingredients} for n in names}
     for r in refs:
         overlap = names.intersection(r.ingredients)
-        match = bool(titles.intersection(x.casefold() for x in [r.dish, *r.aliases]))
+        match = bool(titles.intersection(normalize_title(x) for x in [r.dish, *r.aliases]))
         points = dict(
             dish=50 if match else 0,
             main=24 if r.main in names else 0,
@@ -338,6 +342,16 @@ def project(state, refs, settings, profile, unknown):
             or settings.get("servings")
             or 1
         )
+    # A stated yield can scale a recipe even when the only spoken
+    # measurement is a seasoning. Never use it to override a known anchor.
+    if refs_for_dish and not portions and not any(
+        canonical(n) in confirmed for ref in refs_for_dish for n in [ref.main, *ref.secondary]
+    ):
+        from .final import spoken_overview
+
+        portions = settings.get("servings") or spoken_overview(
+            conversation.get("lines", [])
+        ).get("servings")
     recommendations, issues = compare(
         refs_for_dish,
         confirmed,

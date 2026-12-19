@@ -134,36 +134,56 @@ def lookup(client, name, dish):
             r"diagram|logo|map of|illustration|drawing|chart|structure", file, re.I
         ):
             continue
-        result = fetch(
-            client,
-            "https://commons.wikimedia.org/w/api.php",
-            dict(
-                action="query",
-                format="json",
-                titles="File:" + file,
-                prop="imageinfo",
-                iiprop="extmetadata|url|mime",
-                iiurlwidth=960 if dish else 330,
-            ),
+        return licensed_image(client, file, dish)
+    # Compound dish names often have no dedicated Wikipedia article.
+    # Only consider exact photographic filenames, never a fuzzy search hit.
+    if dish and len(name.split()) >= 2:
+        results = fetch(
+            client, "https://commons.wikimedia.org/w/api.php",
+            dict(action="query", format="json", generator="search",
+                 gsrnamespace=6, gsrlimit=8, gsrsearch='intitle:"' + name + '"'),
         )
-        info = next(iter(result.values())).get("imageinfo", [{}])[0]
-        if info.get("mime") not in ("image/jpeg", "image/png", "image/webp"):
-            continue
-        credit = license_info(info)
-        url = info.get("thumburl", info["url"])
-        parsed = urlsplit(url)
-        if (
-            parsed.scheme != "https"
-            or parsed.netloc not in (HOST, "thumb.wikimedia.org")
-            or not parsed.path.startswith("/wikipedia/commons/")
-        ):
-            raise ValueError("Unexpected image origin")
-        return dict(
-            **credit,
-            source="https://commons.wikimedia.org/wiki/File:" + quote(file, safe=""),
-            image=fetch(client, url, image=True),
-        )
+        for candidate in results.values():
+            file = candidate.get("title", "").removeprefix("File:")
+            normalized = re.sub(r"[_ -]+", " ", file.casefold())
+            if re.fullmatch(re.escape(name) + r"(?: \d{1,3})?\.(?:jpe?g|webp)", normalized):
+                result = licensed_image(client, file, dish)
+                if result:
+                    return result
     return {}
+
+
+def licensed_image(client, file, dish):
+    result = fetch(
+        client,
+        "https://commons.wikimedia.org/w/api.php",
+        dict(
+            action="query",
+            format="json",
+            titles="File:" + file,
+            prop="imageinfo",
+            iiprop="extmetadata|url|mime",
+            iiurlwidth=960 if dish else 330,
+        ),
+    )
+    info = next(iter(result.values())).get("imageinfo", [{}])[0]
+    if info.get("mime") not in ("image/jpeg", "image/png", "image/webp"):
+        return {}
+    credit = license_info(info)
+    url = info.get("thumburl", info["url"])
+    parsed = urlsplit(url)
+    if (
+        parsed.scheme != "https"
+        or parsed.netloc not in (HOST, "thumb.wikimedia.org")
+        or not parsed.path.startswith("/wikipedia/commons/")
+    ):
+        raise ValueError("Unexpected image origin")
+    return dict(
+        **credit,
+        source="https://commons.wikimedia.org/wiki/File:" + quote(file, safe=""),
+        image=fetch(client, url, image=True),
+    )
+
 
 
 def resolve(path, name, dish):

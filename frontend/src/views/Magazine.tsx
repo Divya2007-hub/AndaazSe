@@ -17,10 +17,10 @@ import {
   Trash2,
   X,
   Headphones,
-  Utensils,
 } from "lucide-react";
 import Flip from "react-pageflip";
 import { FoodImage } from "../components/FoodImage";
+import { KitchenArt } from "../components/KitchenArt";
 import { photoUrl } from "../components/Recipe";
 import { sections, Export } from "../components/Export";
 import { Start } from "../components/Layout";
@@ -39,6 +39,7 @@ type Props = {
   toggle: (v: boolean) => void;
   error: string;
   busy: boolean;
+  update: (r: Recipe) => void;
   change: (r: Recipe, remove?: boolean) => void;
 };
 const palettes = [
@@ -59,15 +60,16 @@ function art(title: string) {
   ].findIndex((re) =>
     new RegExp("^(?:" + re.source + ")$", "i").test(title.trim()),
   );
-  const [paper, pop, ink] =
-    palettes[
-      index < 0
-        ? Array.from(title).reduce(
-            (n, c) => (n * 31 + c.charCodeAt(0)) >>> 0,
-            0,
-          ) % palettes.length || 0
-        : index
-    ];
+  const [paper, pop, ink] = /berry|berries|बेरी/i.test(title)
+    ? ["#ff98c8", "#ffdf43", "#671637"]
+    : palettes[
+        index < 0
+          ? Array.from(title).reduce(
+              (n, c) => (n * 31 + c.charCodeAt(0)) >>> 0,
+              0,
+            ) % palettes.length || 0
+          : index
+      ];
   return {
     variant: (index < 0 ? title.length : index) % 3,
     photo: ["halwa", "chai", "poha", "dal", "chaat"][index],
@@ -153,55 +155,341 @@ function Audio({ id }: { id: string }) {
     </div>
   );
 }
-type Block = { heading: boolean; text: string };
-// Measure using the printed typeface. Split even one very long instruction across leaves.
-function paginate(r: Recipe, w: number, h: number) {
-  const ctx = document.createElement("canvas").getContext("2d")!;
-  const pages: Block[][] = [[]];
-  let left = h - 98;
-  const next = () => {
-    pages.push([]);
-    left = h - 98;
+
+type Row = NonNullable<Recipe["estimation"]["batch"]>["items"][number];
+function rows(r: Recipe): Row[] {
+  const { batch, variables, unknown } = r.estimation;
+  const empty = {
+    ids: [],
+    recorded: [],
+    phrase: "",
+    note: "",
+    estimated: false,
   };
-  const content = sections(r).slice(1);
-  if (r.title.length > 32 || sections(r)[0].join(" ").length > 88)
-    content.unshift(["The dish", ...sections(r)[0]]);
-  for (const [heading, ...lines] of content) {
-    if (left < 110) next();
-    pages.at(-1)!.push({ heading: true, text: heading });
-    left -= 49;
-    ctx.font = '16px "DM Sans Variable", sans-serif';
-    for (const line of lines) {
-      let chunk = "",
-        row = "";
-      const flush = () => {
-        if (chunk) {
-          pages.at(-1)!.push({ heading: false, text: chunk.trim() });
-          chunk = "";
-          left -= 9;
-        }
-      };
-      for (const word of line.split(/\s+/)) {
-        const parts =
-          ctx.measureText(word).width > w - 85 ? Array.from(word) : [word];
-        for (const [i, part] of parts.entries()) {
-          const token = (i === 0 && chunk ? " " : "") + part;
-          if (!row || ctx.measureText(row + token).width > w - 85) {
-            if (left < 34) {
-              flush();
-              next();
-            }
-            row = "";
-            left -= 24;
-          }
-          row += token;
-          chunk += token;
-        }
-      }
-      flush();
+  if (batch)
+    return [
+      ...batch.items,
+      ...(batch.optional || []).map((i) => ({
+        ...empty,
+        ...i,
+        estimated: true,
+        role: "optional" as const,
+      })),
+    ];
+  return [
+    ...r.ingredients.map((i) => ({ ...empty, ...i })),
+    ...(variables || [])
+      .filter((v) => v.scope === "direction")
+      .map((v) => ({ ...empty, ...v, estimated: v.status !== "CONFIRMED" })),
+    ...unknown.map((v) => ({ ...empty, ingredient: v.ingredient || v.phrase })),
+  ];
+}
+function label(i: Row) {
+  return [
+    [i.quantity, i.upper].filter(Boolean).join("–") +
+      (i.quantity && i.unit
+        ? " " +
+          (Number(i.upper ?? i.quantity) > 1 &&
+          /^(cup|piece|packet|bowl)$/.test(i.unit)
+            ? i.unit + "s"
+            : i.unit)
+        : ""),
+    !i.quantity
+      ? "Quantity needed"
+      : i.estimated
+        ? "AI suggestion"
+        : i.decision === "accepted"
+          ? "Accepted suggestion"
+          : "",
+    i.role === "optional"
+      ? "Optional"
+      : i.role === "conditional"
+        ? "Conditional"
+        : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+type Block = { heading?: boolean; text: string; item?: Row; slot?: string };
+type Translate = (text: string) => string;
+const original: Translate = (text) => text;
+function paginate(
+  r: Recipe,
+  w: number,
+  h: number,
+  ctx: CanvasRenderingContext2D,
+  t: Translate,
+) {
+  const pages: Block[][] = [[]];
+  let left = h - 104;
+  function reserve(height: number) {
+    if (left < height) {
+      pages.push([]);
+      left = h - 104;
     }
   }
+  function add(b: Block, height: number) {
+    reserve(height);
+    pages.at(-1)!.push(b);
+    left -= height;
+  }
+  function lines(text: string, width: number) {
+    const result: string[] = [];
+    let line = "";
+    for (const word of text.trim().split(/\s+/)) {
+      if (ctx.measureText(line + " " + word).width > width && line) {
+        result.push(line);
+        line = "";
+      }
+      if (ctx.measureText(word).width > width) {
+        for (const char of word) {
+          if (ctx.measureText(line + char).width > width) {
+            result.push(line);
+            line = "";
+          }
+          line += char;
+        }
+      } else line += (line ? " " : "") + word;
+    }
+    if (line) result.push(line);
+    return result;
+  }
+  function paragraph(text: string) {
+    ctx.font = '16px "DM Sans Variable",sans-serif';
+    const rest = lines(text, w - 88);
+    while (rest.length) {
+      reserve(34);
+      const part = rest.splice(0, Math.floor((left - 9) / 24));
+      add({ text: part.join(" ") }, 24 * part.length + 9);
+    }
+  }
+  const info = sections(
+    r.reconciliation && !r.reconciliation.method.length && r.instructions.length
+      ? { ...r, reconciliation: undefined }
+      : r,
+  );
+  if (t(r.title).length > 32 || info[0].map(t).join(" ").length > 88)
+    paragraph(info[0].map(t).join(" · "));
+  const items = rows(r);
+  items.forEach((item, index) => {
+    ctx.font = 'bold 17px "DM Sans Variable",sans-serif';
+    const height = Math.max(
+      62,
+      24 *
+        (lines(t(item.ingredient), w - 144).length +
+          lines(t(label(item)), w - 144).length) +
+        14,
+    );
+    if (!index) {
+      reserve(49 + height);
+      add({ heading: true, text: t("Ingredients") }, 49);
+    }
+    const count = r.estimation.batch?.items.length ?? items.length;
+    add(
+      {
+        item,
+        text: t(item.ingredient),
+        slot: "i" + (index < count ? index : 500 + index - count),
+      },
+      height,
+    );
+    if (item.note && (item.quantity || item.note !== "Quantity needed"))
+      paragraph(t(item.note));
+  });
+  for (const [heading, ...body] of info.slice(1)) {
+    if (heading === "Ingredients") continue;
+    reserve(98);
+    add({ heading: true, text: t(heading) }, 49);
+    body.forEach((line) => paragraph(t(line)));
+  }
   return pages;
+}
+// Page zero is the jacket. Every desktop feature begins on a left leaf.
+function layout(
+  data: Recipe[],
+  w: number,
+  h: number,
+  step: number,
+  t: Translate,
+) {
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  const contents: Recipe[][] = [[]];
+  let space = h - 170;
+  ctx.font = 'bold 18px "DM Sans Variable",sans-serif';
+  for (const r of data) {
+    const cost = Math.max(
+      64,
+      24 *
+        Math.ceil(ctx.measureText(t(r.title)).width / Math.max(60, w - 200)) +
+        32,
+    );
+    if (space < cost && contents.at(-1)!.length) {
+      contents.push([]);
+      space = h - 170;
+    }
+    contents.at(-1)!.push(r);
+    space -= cost;
+  }
+  if (step === 2 && contents.length % 2) contents.push([]);
+  let cursor = 1 + contents.length;
+  const entries = data.map((r) => {
+    const sheets = paginate(r, w, h, ctx, t),
+      start = cursor;
+    if (step === 2 && sheets.length % 2 === 0) sheets.push([]);
+    cursor += 1 + sheets.length;
+    return { r, start, sheets };
+  });
+  return {
+    entries,
+    contents,
+    last: cursor - step,
+    starts: new Map(entries.map((e) => [e.r.session_id, e.start])),
+  };
+}
+// Hidden leaves are mounted by PageFlip. Defer remote lookups and decoding.
+function Art(props: { r: Recipe; slot?: string; item?: Row }) {
+  const marker = useRef<HTMLSpanElement>(null);
+  const [visible, show] = useState(false);
+  useEffect(() => {
+    if (!marker.current) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          show(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "400px" },
+    );
+    observer.observe(marker.current);
+    return () => observer.disconnect();
+  }, []);
+  return visible ? (
+    <ResolvedArt key={props.r.photos?.[props.slot || "cover"]} {...props} />
+  ) : (
+    <span ref={marker} className="zMarker" />
+  );
+}
+function ResolvedArt({
+  r,
+  slot = "cover",
+  item,
+}: {
+  r: Recipe;
+  slot?: string;
+  item?: Row;
+}) {
+  const local = item ? undefined : art(r.title).photo;
+  const sources = [
+    r.photos?.[slot] && photoUrl(r, slot),
+    local && "/" + local + ".webp",
+  ].filter(Boolean) as string[];
+  const [index, next] = useState(0);
+  if (sources[index])
+    return (
+      <img
+        loading="lazy"
+        decoding="async"
+        src={sources[index]}
+        alt={item?.ingredient || r.title}
+        onError={() => next(index + 1)}
+      />
+    );
+  if (item)
+    return <KitchenArt name={item.ingredient} category={item.category} />;
+  const category = /drink|smoothie|tea|beverage|juice/i.test(
+    r.category + " " + r.title,
+  )
+    ? "beverage"
+    : /dessert|sweet/i.test(r.category)
+      ? "dessert"
+      : "dish";
+  return (
+    <FoodImage name={r.title} dish category={category}>
+      {category === "beverage" ? (
+        <svg viewBox="0 0 180 180" role="img" aria-label="Drink illustration">
+          <g stroke="var(--type)" strokeWidth="4" strokeLinejoin="round">
+            <path d="M40 46L53 160Q87 172 127 160L140 46" fill="#fff9ed" />
+            <path
+              d="M49 65L60 152Q90 161 120 152L131 65Z"
+              fill="var(--paper)"
+              stroke="none"
+            />
+            <ellipse cx="90" cy="46" rx="50" ry="12" fill="var(--paper)" />
+            <path d="M104 44L122 9H160" fill="none" strokeWidth="10" />
+            <path
+              d="M104 44L122 9H160"
+              fill="none"
+              stroke="#fff"
+              strokeWidth="4"
+            />
+            <path
+              d="M62 75L68 131"
+              stroke="white"
+              strokeLinecap="round"
+              strokeWidth="8"
+            />
+          </g>
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+            <circle
+              key={i}
+              cx={78 + ((i * 13) % 37)}
+              cy={78 + i * 9}
+              r={2 + (i % 3)}
+              fill="var(--type)"
+              opacity=".45"
+            />
+          ))}
+        </svg>
+      ) : null}
+    </FoodImage>
+  );
+}
+function PhotoControl({
+  r,
+  update,
+}: {
+  r: Recipe;
+  update: (r: Recipe) => void;
+}) {
+  const [status, set] = useState("");
+  async function save(file?: File) {
+    set("Saving…");
+    try {
+      const response = await fetch(
+        "/api/recipes/" + r.session_id + "/photos/cover",
+        { method: file ? "PUT" : "DELETE", body: file },
+      );
+      if (!response.ok) throw Error();
+      update({ ...r, photos: await response.json() });
+      set("");
+    } catch {
+      set("Could not save photo. Use an image under 8 MB.");
+    }
+  }
+  return (
+    <>
+      <label>
+        {r.photos?.cover ? "Replace" : "Add"} photo{" "}
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          disabled={status === "Saving…"}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) save(f);
+            e.target.value = "";
+          }}
+        />
+      </label>
+      {r.photos?.cover && (
+        <button disabled={status === "Saving…"} onClick={() => save()}>
+          Remove photo
+        </button>
+      )}
+      <span role="status">{status}</span>
+    </>
+  );
 }
 function size() {
   const small = window.innerWidth < 800;
@@ -215,12 +503,25 @@ function size() {
   return { small, w, h: Math.round(Math.max(484, w * 1.32)) };
 }
 type Engine = {
+  flip: (n: number) => void;
   flipNext: () => void;
   flipPrev: () => void;
   turnToPage: (n: number) => void;
   destroy: () => void;
 };
-function Reader({ r, close }: { r: Recipe; close: () => void }) {
+function Reader({
+  data,
+  destination,
+  t,
+  close,
+  update,
+}: {
+  data: Recipe[];
+  destination: string;
+  t: Translate;
+  close: () => void;
+  update: (r: Recipe) => void;
+}) {
   const [{ w, h, small }, resize] = useState(size);
   const reduced = useReducedMotion();
   const [page, turn] = useState(0),
@@ -228,12 +529,20 @@ function Reader({ r, close }: { r: Recipe; close: () => void }) {
     [ready, init] = useState(false);
   const engine = useRef<Engine | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const step = small ? 1 : 2,
-    target = 1 + step * 2;
+  const step = small ? 1 : 2;
   const [fonts, loaded] = useState(false);
-  const sheets = useMemo(() => paginate(r, w, h), [r, w, h, fonts]);
-  const { photo, style, variant } = art(r.title);
-  const last = target + Math.floor(sheets.length / step) * step;
+  const { entries, contents, starts, last } = useMemo(
+    () => layout(data, w, h, step, t),
+    [data, w, h, step, fonts, t],
+  );
+  const [goal, go] = useState<string | null>(destination);
+  const target = goal ? (starts.get(goal) ?? 1) : 1;
+  const r = entries.findLast((e) => e.start <= page)?.r;
+  const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
+  const bookmark = useRef(destination);
+  useEffect(() => {
+    if (page && goal === null) bookmark.current = r?.session_id ?? "";
+  }, [page, r, goal]);
   useEffect(() => {
     document.fonts.ready.then(() => loaded(true));
     root.current?.focus({ preventScroll: true });
@@ -241,12 +550,14 @@ function Reader({ r, close }: { r: Recipe; close: () => void }) {
       block: "start",
       behavior: reduced ? "instant" : "smooth",
     });
+    let previous = size();
     function adapt() {
       const d = size();
-      resize((prev) => {
-        if (prev.w === d.w && prev.small === d.small) return prev;
-        return d;
-      });
+      if (previous.w === d.w && previous.small === d.small) return;
+      previous = d;
+      init(false);
+      go((current) => current ?? bookmark.current);
+      resize(d);
     }
     window.addEventListener("resize", adapt);
     return () => window.removeEventListener("resize", adapt);
@@ -261,28 +572,30 @@ function Reader({ r, close }: { r: Recipe; close: () => void }) {
   );
   useEffect(() => {
     if (!ready || !engine.current) return;
-    if (closing && page === 0) {
-      const t = setTimeout(close, reduced ? 0 : 470);
-      return () => clearTimeout(t);
+    const to = closing ? 0 : target;
+    if (!closing && goal === null) return;
+    if (page === to) {
+      if (!closing) {
+        go(null);
+        return;
+      }
+      const timer = setTimeout(close, reduced ? 0 : 470);
+      return () => clearTimeout(timer);
     }
-    if (!closing && page >= target) return;
-    const t = setTimeout(
+    const timer = setTimeout(
       () => {
         const e = engine.current;
-        if (!e) return;
-        if (reduced) e.turnToPage(closing ? 0 : target);
-        else if (closing) {
-          if (page > target) e.turnToPage(target);
-          else e.flipPrev();
-        } else e.flipNext();
+        if (reduced) e?.turnToPage(to);
+        else if (!page) e?.flipNext();
+        else e?.flip(to);
       },
       reduced ? 0 : page === 0 ? 470 : 120,
     );
-    return () => clearTimeout(t);
-  }, [ready, page, closing, target, reduced]);
+    return () => clearTimeout(timer);
+  }, [ready, page, closing, target, reduced, goal]);
   function move(dir: number) {
-    if (closing || page < target) return;
-    if (dir < 0 && page === target) {
+    if (closing || goal !== null || !page) return;
+    if (dir < 0 && page === 1) {
       shut(true);
       return;
     }
@@ -296,6 +609,8 @@ function Reader({ r, close }: { r: Recipe; close: () => void }) {
     function key(e: KeyboardEvent) {
       if (
         e.target instanceof HTMLAudioElement ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLSelectElement ||
         e.altKey ||
         e.ctrlKey ||
         e.metaKey
@@ -314,83 +629,102 @@ function Reader({ r, close }: { r: Recipe; close: () => void }) {
         <Jacket />
       </div>,
     ];
-    for (let n = 1; n < target; n++)
+    contents.forEach((group, i) =>
       out.push(
-        <div key={"intro" + n} className="zIntro">
-          <span>{n % 2 ? "ANDAAZ" : "SE."}</span>
-          <img src={n % 2 ? "/lime.webp" : "/chilli.webp"} alt="" />
-        </div>,
-      );
-    out.push(
-      <div key="feature" className={"zFeature variant" + variant}>
-        <small>VOL. 01　✳　{r.cuisine || r.category}</small>
-        <div className="zDish">
-          {r.photos?.cover || photo ? (
-            <img
-              src={
-                r.photos?.cover ? photoUrl(r, "cover") : "/" + photo + ".webp"
-              }
-              alt={
-                r.photos?.cover ? r.title : "Illustrative serving suggestion"
-              }
-            />
-          ) : (
-            <FoodImage name={r.title} dish>
-              <Utensils size="58%" strokeWidth={1} />
-            </FoodImage>
-          )}
-        </div>
-        <img
-          className={
-            "zGarnish " + (photo === "halwa" || photo === "chai" ? "sweet" : "")
-          }
-          src={
-            photo === "poha" || photo === "dal"
-              ? "/lime.webp"
-              : photo === "halwa" || photo === "chai"
-                ? "/sprig.svg"
-                : "/chilli.webp"
-          }
-          alt=""
-        />
-        <div className="zCaption">
-          <h2 style={{ fontSize: r.title.length > 19 ? "9cqw" : undefined }}>
-            {r.title.length > 32 ? r.title.slice(0, 29) + "…" : r.title}
-          </h2>
-          {sections(r)[0].join(" ").length <= 88 && (
-            <p>
-              {[
-                r.family && "From " + r.family,
-                r.servings && "Serves " + r.servings,
-                r.prep_time && "Prep " + r.prep_time,
-                r.duration && "Cook " + r.duration,
-              ]
-                .filter(Boolean)
-                .join(" • ") || r.category}
-            </p>
-          )}
-        </div>
-      </div>,
-    );
-    sheets.forEach((blocks, i) =>
-      out.push(
-        <div key={i} className="zText">
-          <small>
-            ANDAAZ SE. <b>✳　{String(i + 1).padStart(2, "0")}</b>
-          </small>
-          {blocks.map((b, j) =>
-            b.heading ? <h3 key={j}>{b.text}</h3> : <p key={j}>{b.text}</p>,
-          )}
-        </div>,
+        group.length ? (
+          <div key={"toc" + i} className="zText zToc">
+            <small>
+              FAMILY COOKBOOK <b>{i + 1}</b>
+            </small>
+            <h3>Contents</h3>
+            {group.map((recipe) => (
+              <button
+                key={recipe.session_id}
+                onClick={() => go(recipe.session_id)}
+              >
+                <Thumb r={recipe} />
+                <strong>{t(recipe.title)}</strong>
+                <b>{starts.get(recipe.session_id)}</b>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div key="divider" className="zIntro">
+            <span>
+              ANDAAZ
+              <br />
+              SE.
+            </span>
+          </div>
+        ),
       ),
     );
-    if (!small && out.length % 2 === 0)
+    for (const { r, start, sheets } of entries) {
+      const { style, variant } = art(r.title);
+      const garnish = rows(r).slice(0, 2);
       out.push(
-        <div key="end" className="zIntro">
-          <span>बस!</span>
-          <img src="/lime.webp" alt="" />
+        <div key={r.session_id}>
+          <div style={style} className={"zFeature variant" + variant}>
+            <small>
+              VOL. 01　✳　{t(r.cuisine || r.category)}　/　{start}
+            </small>
+            <div className="zDish">
+              <Art r={r} />
+            </div>
+            <div className="zGarnish">
+              {garnish.map((item, i) => (
+                <span key={i}>
+                  <Art r={r} item={item} slot={"i" + i} />
+                </span>
+              ))}
+            </div>
+            <div className="zCaption">
+              <h2
+                style={{
+                  fontSize: t(r.title).length > 19 ? "9cqw" : undefined,
+                }}
+              >
+                {t(r.title).length > 32
+                  ? t(r.title).slice(0, 29) + "…"
+                  : t(r.title)}
+              </h2>
+              {sections(r)[0].map(t).join(" ").length <= 88 && (
+                <p>{t(sections(r)[0][1] || r.category)}</p>
+              )}
+            </div>
+          </div>
         </div>,
       );
+      sheets.forEach((blocks, i) =>
+        out.push(
+          <div key={r.session_id + "-" + i} className="zText">
+            <small>
+              ANDAAZ SE. <b>✳　{String(start + i + 1).padStart(2, "0")}</b>
+            </small>
+            {!blocks.length && (
+              <div className="zNotes">
+                <h3>{t("Kitchen notes")}</h3>
+              </div>
+            )}
+            {blocks.map((b, j) =>
+              b.item ? (
+                <div className="zIngredient" key={j}>
+                  <Art r={r} slot={b.slot} item={b.item} />
+                  <div>
+                    <strong>{b.text}</strong>
+                    <span>{t(label(b.item))}</span>
+                  </div>
+                </div>
+              ) : b.heading ? (
+                <h3 key={j}>{b.text}</h3>
+              ) : (
+                <p key={j}>{b.text}</p>
+              ),
+            )}
+          </div>,
+        ),
+      );
+    }
     if (!small)
       out.push(
         <div key="back" data-density="hard" className="zIntro">
@@ -398,32 +732,31 @@ function Reader({ r, close }: { r: Recipe; close: () => void }) {
         </div>,
       );
     return out;
-  }, [r, sheets, small, target]);
+  }, [entries, contents, starts, small, t]);
   return (
     <div
       ref={root}
       tabIndex={-1}
-      className={"zReader " + (page >= target ? "arrived" : "")}
-      style={style}
+      className={"zReader " + (!!r ? "arrived" : "")}
     >
       <div className="zRail">
         <button onClick={() => shut(true)}>
           <X size={19} /> Close issue
         </button>
+        <button
+          className="contents"
+          disabled={closing || !page}
+          onClick={() => go("")}
+        >
+          Contents
+        </button>
         <span aria-live="polite">
-          {page < target || closing
-            ? "Family Cookbook"
-            : page -
-              target +
-              1 +
-              (small || page - target >= sheets.length
-                ? ""
-                : "–" + (page - target + 2)) +
-              " / " +
-              (sheets.length + 1)}
+          {page && !closing
+            ? page + " / " + (last + step - 1)
+            : "Family Cookbook"}
         </span>
         <button
-          disabled={closing || page < target}
+          disabled={closing || !page}
           aria-label="Previous page"
           onClick={() => move(-1)}
         >
@@ -431,7 +764,7 @@ function Reader({ r, close }: { r: Recipe; close: () => void }) {
         </button>
         <button
           aria-label="Next page"
-          disabled={closing || page < target || page >= last}
+          disabled={closing || !page || page >= last}
           onClick={() => move(1)}
         >
           <ArrowRight />
@@ -448,7 +781,36 @@ function Reader({ r, close }: { r: Recipe; close: () => void }) {
           rotate: closing && page === 0 ? -5 : 0,
         }}
         transition={{ duration: reduced ? 0 : 0.43 }}
-        style={{ width: w * step, height: h }}
+        style={{
+          width: w * step,
+          height: h,
+          touchAction: small ? "pan-y pinch-zoom" : undefined,
+        }}
+        onPointerDown={(e) => {
+          if (
+            !small ||
+            !e.isPrimary ||
+            e.button !== 0 ||
+            (e.target as Element).closest("button")
+          )
+            return;
+          swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerCancel={() => {
+          swipe.current = null;
+        }}
+        onPointerUp={(e) => {
+          const origin = swipe.current;
+          if (!small || !origin || origin.id !== e.pointerId) return;
+          swipe.current = null;
+          const dx = e.clientX - origin.x;
+          if (
+            Math.abs(dx) > 35 &&
+            Math.abs(dx) > Math.abs(e.clientY - origin.y) * 1.5
+          )
+            move(dx < 0 ? 1 : -1);
+        }}
       >
         {fonts && (
           <Flip
@@ -472,7 +834,7 @@ function Reader({ r, close }: { r: Recipe; close: () => void }) {
             flippingTime={reduced ? 1 : 530}
             mobileScrollSupport
             swipeDistance={25}
-            useMouseEvents={!reduced}
+            useMouseEvents={!small && !reduced}
             showPageCorners={!reduced}
             clickEventForward
             disableFlipByClick={false}
@@ -482,7 +844,13 @@ function Reader({ r, close }: { r: Recipe; close: () => void }) {
               init(true);
             }}
             onFlip={(e) => {
-              if (e.data > last) {
+              if (
+                e.data > last ||
+                (e.data === 0 &&
+                  engine.current &&
+                  engine.current === e.object &&
+                  e.object.getState() === "flipping")
+              ) {
                 shut(true);
               }
               turn(e.data);
@@ -492,14 +860,79 @@ function Reader({ r, close }: { r: Recipe; close: () => void }) {
           </Flip>
         )}
       </motion.div>
-      <div className="zTools" style={{ maxWidth: w * step }}>
-        <Audio id={r.session_id} />
-        <Link to={"/recipe/" + r.session_id}>Review recipe</Link>
-        <EditRecipe r={r} />
-        <Export compact r={r} />
-      </div>
+      {r && (
+        <div
+          key={r.session_id}
+          className="zTools"
+          style={{ maxWidth: w * step }}
+        >
+          <Audio id={r.session_id} />
+          <Link to={"/recipe/" + r.session_id}>Review recipe</Link>
+          <EditRecipe r={r} />
+          <Export compact r={r} />
+          <PhotoControl r={r} update={update} />
+        </div>
+      )}
     </div>
   );
+}
+// Only translate printed fields. Saved measurements, audio, transcript and PDF stay original.
+async function translateBook(
+  data: Recipe[],
+  targetLanguage: string,
+  signal: AbortSignal,
+): Promise<Translate> {
+  type Model = {
+    translate: (text: string) => Promise<string>;
+    destroy: () => void;
+  };
+  const api = (
+    window as Window & {
+      Translator?: {
+        create: (options: {
+          sourceLanguage: string;
+          targetLanguage: string;
+          signal: AbortSignal;
+        }) => Promise<Model>;
+      };
+    }
+  ).Translator;
+  if (!api) throw Error();
+  const model = await api.create({
+    sourceLanguage: targetLanguage === "hi" ? "en" : "hi",
+    targetLanguage,
+    signal,
+  });
+  const dictionary = new Map<string, string>();
+  try {
+    const strings = new Set<string>(["Ingredients", "Kitchen notes"]);
+    for (const r of data) {
+      strings.add(r.category);
+      if (r.cuisine) strings.add(r.cuisine);
+      sections(r)
+        .filter((section) => section[0] !== "Ingredients")
+        .flat()
+        .forEach((line) => strings.add(line));
+      for (const item of rows(r)) {
+        strings.add(item.ingredient);
+        strings.add(label(item));
+        if (item.note) strings.add(item.note);
+      }
+    }
+    for (const line of strings) {
+      signal.throwIfAborted();
+      if (!(targetLanguage === "hi" ? /[a-z]/i : /[\u0900-\u097f]/).test(line))
+        continue;
+      const translated = await model.translate(line);
+      const numbers = (value: string) =>
+        value.match(/\d+(?:[.,]\d+)?/g)?.join("|");
+      if (numbers(line) !== numbers(translated)) throw Error();
+      dictionary.set(line, translated);
+    }
+    return (line) => dictionary.get(line) ?? line;
+  } finally {
+    model.destroy();
+  }
 }
 export default function Magazine({
   data,
@@ -513,32 +946,68 @@ export default function Magazine({
   error,
   busy,
   change,
+  update,
 }: Props) {
-  const [selected, select] = useState<Recipe>(),
+  const [selected, select] = useState<string>(),
     [pending, pick] = useState(""),
     [focus, setFocus] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const [translation, setTranslation] = useState<{
+    t: Translate;
+    language: string;
+  }>();
+  const [message, status] = useState("");
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+  function cancelTranslation() {
+    request.current?.abort();
+    status("");
+  }
+  const print = translation;
+  async function language(value: string) {
+    if (!data) return;
+    status("");
+    if (!value) {
+      setTranslation(undefined);
+      return;
+    }
+    const controller = new AbortController();
+    request.current = controller;
+    status("Translating…");
+    try {
+      const t = await translateBook(data, value, controller.signal);
+      if (controller.signal.aborted) return;
+      setTranslation({ t, language: value });
+      status("");
+    } catch {
+      if (controller.signal.aborted) return;
+      status(
+        "Translation unavailable or measurements changed. Keeping the previous language.",
+      );
+    }
+  }
   const reduced = useReducedMotion();
   useEffect(() => {
-    if (!pending) return;
+    if (!pending || message === "Translating…") return;
     const t = setTimeout(
       () => {
-        select(data?.find((r) => r.session_id === pending));
+        select(pending);
         pick("");
         setFocus(false);
       },
       reduced ? 0 : 225,
     );
     return () => clearTimeout(t);
-  }, [pending, data, reduced]);
+  }, [pending, data, reduced, message]);
   return (
     <section className="zine">
-      <h1 className="sr-only">
-        Family Cookbook{selected ? " — " + selected.title : ""}
-      </h1>
-      {selected ? (
+      <h1 className="sr-only">Family Cookbook</h1>
+      {selected && data?.length ? (
         <Reader
-          r={selected}
+          data={data}
+          destination={selected}
+          t={print?.t ?? original}
+          update={update}
           close={() => {
             select(undefined);
             requestAnimationFrame(() =>
@@ -596,7 +1065,7 @@ export default function Magazine({
                   }
                 }}
               >
-                {list?.slice(0, 6).map((r) => (
+                {list?.map((r) => (
                   <button
                     key={r.session_id}
                     className={pending === r.session_id ? "chosen" : ""}
@@ -616,8 +1085,8 @@ export default function Magazine({
             <button
               className="zClosed"
               aria-label="Open magazine"
-              disabled={!list?.length}
-              onClick={() => list?.length && pick(list[0].session_id)}
+              disabled={!data?.length || message === "Translating…"}
+              onClick={() => pick("contents")}
               onPointerMove={(e) => {
                 if (reduced || e.pointerType !== "mouse") return;
                 const b = e.currentTarget.getBoundingClientRect();
@@ -638,6 +1107,22 @@ export default function Magazine({
                 Contents<span>✳</span>
               </h2>
               <div className="zFilters">
+                <select
+                  aria-label="Magazine language"
+                  value={print?.language ?? ""}
+                  disabled={!data?.length || message === "Translating…"}
+                  onChange={(e) => language(e.target.value)}
+                >
+                  <option value="">As saved</option>
+                  <option value="en">English</option>
+                  <option value="hi">हिन्दी</option>
+                </select>
+                {message && <span role="status">{message}</span>}
+                {message === "Translating…" && (
+                  <button onClick={cancelTranslation}>
+                    Cancel translation
+                  </button>
+                )}
                 <select
                   aria-label="Category"
                   value={category}
@@ -712,19 +1197,10 @@ export default function Magazine({
   );
 }
 function Thumb({ r }: { r: Recipe }) {
-  const { photo, style } = art(r.title);
+  const { style } = art(r.title);
   return (
     <span style={style} className="zThumb">
-      {r.photos?.cover || photo ? (
-        <img
-          src={r.photos?.cover ? photoUrl(r, "cover") : "/" + photo + ".webp"}
-          alt=""
-        />
-      ) : (
-        <FoodImage name={r.title} dish>
-          <Utensils size={20} />
-        </FoodImage>
-      )}
+      <Art r={r} />
     </span>
   );
 }

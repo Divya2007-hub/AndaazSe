@@ -35,6 +35,11 @@ def canonical(name):
         "tea leaves": "tea",
         "flattened rice": "poha",
         "apple": "apples",
+        "strawberries": "strawberry",
+        "स्ट्रॉबेरी": "strawberry",
+        "bananas": "banana",
+        "केला": "banana",
+        "केले": "banana",
     }.get(value, FOOD.get(value, value))
 
 

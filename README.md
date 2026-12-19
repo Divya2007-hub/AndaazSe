@@ -35,6 +35,16 @@ Andaaz Se turns natural cooking conversations into structured, editable recipes.
 
 Google OAuth and password authentication are implemented. For public demos, use a password account while the Google client remains in testing. See [verification status](#testing).
 
+### Reading the family cookbook
+
+Open the cover to see the table of contents. Search, favorites and category filters narrow the choices on the desk. Every choice opens the same complete private book. Use **Contents**, the arrows, a drag or a swipe to browse. Escape closes the issue. Page numbers are calculated for the current screen and language, so they can differ between desktop spreads and single mobile pages.
+
+On a recipe, use **Add photo**, **Replace photo** or **Remove photo** to manage its private cover image (JPEG, PNG or WebP up to 8 MB). The reader tries the saved photo, an exact bundled image, then the cached Wikimedia resolver. It uses illustrations when no licensed match is available. Local ingredient illustrations and the ingredient image resolver also supply the decorations.
+
+**As saved** is the default language. English and Hindi use the browser's on-device Translator API and may require a language pack. Translation only changes the magazine view. The original transcript, measurements, editor and PDF remain unchanged. If the browser cannot translate or the result changes numeric tokens, the reader keeps the previous version.
+
+The quantity comparison uses the published catalog in [references.json](backend/data/references.json). Clear cup and measuring-spoon amounts can now provide a scale. Stated servings can help when no compatible main ingredient is measured. For example, [Nebraska Extension](https://food.unl.edu/recipe/strawberry-banana-smoothie/) and [Downshiftology](https://downshiftology.com/recipes/strawberry-banana-smoothie/) give a milk range of 120–160 ml per banana under the catalog's 240 ml cup convention. Reference amounts are suggestions until reviewed. Saved recipes keep their reviewed amounts.
+
 ## Technology Stack
 
 | Layer | Implementation |

@@ -691,3 +691,150 @@
     flex-basis: 100%;
   }
 }
+.zToc button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  min-height: 62px;
+  border-bottom: 1px solid #31172933;
+  text-align: left;
+  font:
+    16px/22px "DM Sans Variable",
+    sans-serif;
+}
+.zToc button:hover,
+.zToc button:focus-visible {
+  background: #ffdf43;
+}
+.zToc button b {
+  margin-left: auto;
+  color: #a12416;
+}
+.zToc strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.zIngredient {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px dashed #37132944;
+  font:
+    16px/22px "DM Sans Variable",
+    sans-serif;
+}
+.zIngredient strong {
+  display: block;
+}
+.zIngredient strong::first-letter {
+  text-transform: uppercase;
+}
+.zIngredient span {
+  color: #754027;
+  font-size: 15px;
+}
+.zIngredient > img,
+.zIngredient > .kArt {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.zGarnish {
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+.zGarnish > span {
+  width: 52%;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff7da;
+  box-shadow: 2px 5px 10px #32132a38;
+  overflow: hidden;
+}
+.zGarnish > span + span {
+  margin: 32% 0 0 -9%;
+}
+.zGarnish img,
+.zGarnish .kArt {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.zDish > svg {
+  width: 44%;
+  height: 44%;
+  stroke: var(--type);
+}
+.zSuggestions {
+  max-height: 55vh;
+  overflow: auto;
+}
+.zTools input {
+  max-width: 180px;
+}
+@media (max-width: 600px) {
+  .zRail {
+    gap: 6px;
+    font-size: 14px;
+  }
+  .zRail button {
+    padding: 3px;
+  }
+}
+.zToc button * {
+  pointer-events: none;
+}
+.zFlip .zIntro {
+  background: #ffdf43;
+  text-align: center;
+}
+.zIntro span {
+  font-size: 19cqw;
+}
+.zFlip .zText.zToc button {
+  cursor: pointer;
+}
+.zMarker {
+  display: block;
+  width: 2px;
+  height: 2px;
+}
+.zDish > svg[viewBox="0 0 180 180"] {
+  width: 85%;
+  height: 85%;
+  stroke: none;
+}
+.zThumb > svg[viewBox="0 0 180 180"] {
+  width: 88%;
+}
+.zFilters {
+  flex-wrap: wrap;
+}
+.zText,
+.zCaption {
+  font-family: "DM Sans Variable", "Noto Sans Devanagari", sans-serif;
+}
+.zNotes {
+  height: 85%;
+  background: repeating-linear-gradient(
+    transparent 0 35px,
+    #61253635 35px 36px
+  );
+}
+.zNotes h3 {
+  background: #fff8e8;
+}
+.zIngredient .kArt {
+  max-width: 44px;
+}
+.zToc button:focus-visible {
+  outline: 2px solid #671637;
+  outline-offset: -2px;
+}

@@ -5,7 +5,7 @@ from decimal import ROUND_HALF_UP
 from decimal import Decimal as D
 
 from .averages import fmt
-from .measures import canonical
+from .measures import canonical, normalize
 
 
 def practical(value, unit):
@@ -28,7 +28,7 @@ def spoken_scales(rows, confirmed, units):
         if (
             not p.get("ingredient")
             or not p.get("quantity")
-            or p.get("unit") not in {"kg", "g", "litre", "l", "ml", "piece"}
+            or p.get("unit") not in {"kg", "g", "litre", "l", "ml", "piece", "cup", "tbsp", "tsp"}
         ):
             continue
         if re.search(
@@ -37,6 +37,11 @@ def spoken_scales(rows, confirmed, units):
             continue
         name = canonical(p["ingredient"])
         q, u = metric(p["quantity"], p["unit"])
+        if u in {"cup", "tbsp", "tsp"}:
+            converted = normalize(name, q, u)
+            if not converted or converted[0] != converted[1]:
+                continue
+            q, _, u, *_ = converted
         totals.setdefault(name, {}).setdefault(u, D(0))
         totals[name][u] += q
     for name, amounts in totals.items():
