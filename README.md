@@ -7,9 +7,9 @@
 [![Model provider Google Gemini](https://img.shields.io/badge/Model-Google%20Gemini-365C8D)](#technology-stack)
 [![Hosted on AWS EC2](https://img.shields.io/badge/Hosting-AWS%20EC2-A44324)](#aws-deployment)
 
-[**Live demo**](https://andaazse.duckdns.org) · [Recording studio](https://andaazse.duckdns.org/studio) · [My Cookbook](https://andaazse.duckdns.org/cookbook) · [Run locally](#installation-and-local-setup)
+[**Live demo**](https://andaazse.duckdns.org) · [Recording studio](https://andaazse.duckdns.org/studio) · [My Cookbook](https://andaazse.duckdns.org/cookbook) · [Screenshots](#application-screenshots) · [Run locally](#installation-and-local-setup)
 
-![Andaaz Se homepage with a thali and the message “Recipes aren't measured. They're remembered.”](docs/screenshots/hackathon/home.webp)
+![Andaaz Se homepage with a thali and the message “Recipes aren't measured. They're remembered.”](docs/screenshots/home.webp)
 
 > **Try it without a microphone.** Create a password account, open **New recording**, then expand **Recording options & privacy**. Under **Transcription**, choose **Try a sample recipe** and click **Try the sample**. Review the Gajar Ka Halwa recipe, select an ingredient to adjust it, then save it. Open the saved recipe to download its PDF. The sample uses prepared text.
 
@@ -142,17 +142,53 @@ Each account has its own SQLite recipe workspace. Shared records track accounts,
 
 ## Application Screenshots
 
-These earlier hackathon captures show an older layout and use the built-in sample and a separate local account. The [homepage](docs/screenshots/hackathon/home.webp) appears above. Select any image to inspect it at full size.
+These screenshots show the current frontend running locally. The cooks, books, voice entries and activity counts are sample data. Select any image to enlarge it.
 
-| Recording studio | My Cookbook cover |
+### Try it on the homepage
+
+![Interactive Masala Chai example with cup, spice and sugar choices beside the recipe preview](docs/screenshots/chai.webp)
+
+### Record and review
+
+| Recording studio | Language and voice consent |
 | --- | --- |
-| ![Physical recorder, Hindi language selector and two unchecked consent options](docs/screenshots/hackathon/studio.webp) | ![Colourful interactive cookbook cover and recipe index](docs/screenshots/hackathon/cover.webp) |
+| ![New recording button on the kitchen counter](docs/screenshots/studio.webp) | ![Hindi selected with separate recording and private storage checkboxes](docs/screenshots/record.webp) |
 
-![Open cookbook magazine showing Gajar Ka Halwa and the cook’s six instructions](docs/screenshots/hackathon/magazine.webp)
+| Draft and photo upload | Measurement editor |
+| --- | --- |
+| ![Gajar Ka Halwa draft with ingredient images and editable amounts](docs/screenshots/review.webp) | ![Visual controls for adjusting the amount of carrots](docs/screenshots/editor.webp) |
 
-| Visual measurement editor | Recipe review | Generated PDF |
-| --- | --- | --- |
-| ![Adjusting carrots using two medium katoris](docs/screenshots/hackathon/editor.webp) | ![Gajar Ka Halwa review with spoken and unresolved amounts](docs/screenshots/hackathon/review.webp) | ![First page rendered from the downloaded sample PDF](docs/screenshots/hackathon/pdf.webp) |
+### Build a personal cookbook
+
+| My Cookbook | Magazine reader |
+| --- | --- |
+| ![Sunday Kitchen cover beside its numbered recipe index](docs/screenshots/cookbook.webp) | ![Masala Chai spread with the language menu and private voice control](docs/screenshots/magazine.webp) |
+
+[Open the saved recipe view](docs/screenshots/saved.webp) to see where the cook can replace a photo, play a private recording, start Cook Mode or download the PDF.
+
+| Cover design | Public recipes |
+| --- | --- |
+| ![Premium magazine covers, colours and photo choices](docs/screenshots/design.webp) | ![Three recipes selected for publication in Discover](docs/screenshots/publish.webp) |
+
+### Discover recipes and follow your favourites
+
+| Community library | Profile |
+| --- | --- |
+| ![Search bar and four cookbooks from different cooks](docs/screenshots/discover.webp) | ![Recipe count, top recipes and personal favourites](docs/screenshots/profile.webp) |
+
+| Trending | Recommended |
+| --- | --- |
+| ![Recipes ranked by distinct readers this week](docs/screenshots/trending.webp) | ![Personalised suggestions with matching ingredients](docs/screenshots/recommended.webp) |
+
+### Cook together
+
+| Pantry search | Step-by-step cooking |
+| --- | --- |
+| ![Cook Mode matching available ingredients to Masala Chai](docs/screenshots/pantry.webp) | ![Chai scaled to three servings with milk substitutes and the first step](docs/screenshots/cook.webp) |
+
+| Collaborator | PDF export |
+| --- | --- |
+| ![Private circle with member cookbooks, recipe checkboxes and voice permissions](docs/screenshots/circle.webp) | ![Masala Chai PDF with two ingredient columns, instructions and a family tip](docs/screenshots/pdf.webp) |
 
 ## Innovation
 
