@@ -77,3 +77,46 @@ def test_private_to_public_and_back(tmp_path):
         assert guest.get("/library/featured").json() == []
         assert guest.get(url).status_code == 404
         assert cook.get("/library/mine").json()["selected"] == []
+
+
+def test_public_comparison_uses_current_books_only(tmp_path):
+    import json
+    import sqlite3
+    from contextlib import closing
+    from backend.app.api.library import measures
+    from backend.app.services.comparisons import suggest
+
+    path = tmp_path / "test.sqlite"
+    create_app(path)
+
+    def connect():
+        return closing(sqlite3.connect(str(path) + ".accounts/accounts.sqlite"))
+
+    def published(titles):
+        return measures(connect, titles)
+
+    def row(name, quantity, unit):
+        return dict(ingredient=name, quantity=quantity, unit=unit)
+
+    def predict():
+        target = row("cocoa", None, "")
+        suggest([row("milk", "2", "cup"), target], "Cocoa Shake", published)
+        return target
+
+    with connect() as db, db:
+        for slug, title, amount in [
+            ("a", "Cocoa Shake", "6"), ("a", "Cocoa Shake", "6"),
+            ("b", "cocoa shake", "8"), ("c", "Cocoa Shake", "999"),
+            ("d", "Other recipe", "1"),
+        ]:
+            data = dict(title=title, estimation=dict(batch=dict(items=[
+                row("milk", "240", "ml"), row("cocoa", amount, "g")
+            ])))
+            db.execute("INSERT INTO publications VALUES(?,?,?,?)",
+                       (slug, str(uuid4()), str(uuid4()), json.dumps(data)))
+    result = predict()
+    assert result["quantity"] == "14" and result["estimated"]
+    assert result["comparison"] == "Scaled from 2 matching recipes"
+    with connect() as db, db:
+        db.execute("DELETE FROM publications WHERE slug IN ('b','c')")
+    assert predict()["quantity"] is None

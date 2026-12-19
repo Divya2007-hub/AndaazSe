@@ -203,3 +203,32 @@ def test_small_amounts_require_spoken_evidence_and_review():
         "butter|4|g", "cardamom|1|g"]}, None)
     assert [r["quantity"] for r in rows] == ["2", "5", None, None, None, "4"]
     assert rows[0]["status"] == rows[5]["status"] == "INFERRED"
+
+
+def test_chai_comparison_scales_with_liquids(api):
+    for cups, expected in [(1, ("3", "1.9")), (2, ("6", "3.8"))]:
+        _, state = session(api, [
+            "Today we are making masala chai",
+            f"Add {cups} cup water",
+            f"Add {cups} cup milk",
+            "Add a little cardamom",
+            "Add some tea leaves",
+            "Boil and strain",
+        ])
+        items = {i["ingredient"]: i for i in state["estimation"]["batch"]["items"]}
+        assert (items["cardamom"]["quantity"], items["tea"]["quantity"]) == expected, items
+        assert items["cardamom"]["estimated"] and items["tea"]["estimated"]
+        assert items["tea"]["unit"] == "tsp"
+        assert items["cardamom"]["unit"] == "pod"
+
+
+def test_chai_vague_hindi_amounts(api):
+    _, state = session(api, [
+        "आज हम मसाला चाय बनाएंगे",
+        "एक कप पानी डालो",
+        "एक कप दूध डालो",
+        "थोड़ी सी इलायची डालो",
+        "इतना सा चायपत्ती डालो",
+    ])
+    rows = {i["ingredient"]: i for i in state["estimation"]["batch"]["items"]}
+    assert rows["cardamom"]["quantity"] and rows["tea"]["quantity"], rows

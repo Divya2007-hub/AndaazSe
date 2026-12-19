@@ -22,7 +22,7 @@ def initialize(db):
     SQLiteCatalog(db).load()
 
 
-def snapshot(db, sid, state, persist=True):
+def snapshot(db, sid, state, persist=True, published=None):
     key = (str(sid),)
     row = db.execute(
         "SELECT data FROM estimate_settings WHERE session=?", key
@@ -49,7 +49,7 @@ def snapshot(db, sid, state, persist=True):
         )
     ]
     settings["edits"]={k:json.loads(raw) for k,raw in db.execute("SELECT id,data FROM direction_edits WHERE session=?",key)}
-    result = project(state, SQLiteCatalog(db).all(), settings, profile, unknown)
+    result = project(state, SQLiteCatalog(db).all(), settings, profile, unknown, published)
     # A private, confirmed past ratio is separate from the published average.
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='recipes'").fetchone():
         anchor=result["main"]

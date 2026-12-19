@@ -76,6 +76,7 @@ export type Projection = {
       phrase: string;
       ids: string[];
       recorded: string[];
+      comparison?: string;
       spoken_quantity?: string;
       upper?: string;
       role?: "required" | "conditional" | "optional";

@@ -17,13 +17,11 @@
   line-height: 1.65;
 }
 .hearth p a,
-.hearth article a,
-.chooseAgain {
+.hearth article a {
   color: #a23f24;
   text-decoration: underline;
 }
 .hearthGrid,
-.mealGrid,
 .shelfRow {
   display: grid;
   gap: 24px;
@@ -66,21 +64,13 @@
   color: #745642;
   line-height: 1.4;
 }
-.mealGrid {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
-  gap: 16px;
-}
-.mealGrid a,
 .circleLine,
-.portion,
-.cookReader,
 .sharedVoice,
 .shareLine label {
   display: flex;
   align-items: center;
   gap: 12px;
 }
-.mealGrid a,
 .circleLine {
   background: #fffaf1;
   border: 1px solid #dfc7a5;
@@ -88,32 +78,12 @@
   padding: 18px;
   margin: 6px 0;
 }
-.mealGrid a:hover,
 .circleLine:hover {
   border-color: #a2381b;
 }
-.mealGrid img,
-.mealGrid a > svg:first-child {
-  width: 62px;
-  height: 62px;
-  border-radius: 50%;
-  object-fit: cover;
-  flex: none;
-  background: #ecebdb;
-  color: #586348;
-}
-.mealGrid a > svg:first-child {
-  padding: 14px;
-}
-.mealGrid strong {
-  font: 600 22px/1.2 var(--serif);
-  display: block;
-}
-.mealGrid a > svg:last-child,
 .circleLine span,
 .circleLine button,
-.shareLine span,
-.portion button:first-of-type {
+.shareLine span {
   margin-left: auto;
   flex: none;
 }
@@ -158,34 +128,6 @@
   opacity: 0.6;
   cursor: default;
 }
-.hearth .swap,
-.portion button {
-  padding: 9px 13px;
-  margin: 4px;
-  border-radius: 24px;
-  background: #f8eada;
-}
-.hearth .stepCard {
-  background: #525e40;
-  color: #fff9ed;
-  position: sticky;
-  top: 22px;
-}
-.stepCard h2,
-.stepCard .eyebrow,
-.hearth .stepCard button:not(.btn) {
-  color: #fff7dc;
-}
-.stepCard h2 {
-  margin: 24px 0 36px;
-  line-height: 1.24;
-}
-.stepCard progress {
-  width: 100%;
-  height: 7px;
-  accent-color: #f5ba68;
-}
-.cookReader,
 .sharedVoice,
 .zAudio {
   flex-wrap: wrap;
@@ -204,10 +146,6 @@
 .zAudio audio {
   max-width: 100%;
   height: 44px;
-}
-.zine .cookReader a.btn {
-  background: #a63e20;
-  color: white;
 }
 @media (min-width: 821px) and (max-width: 1190px) {
   header nav {
@@ -238,10 +176,6 @@
   }
 }
 @media (max-width: 790px) {
-  .hearth .stepCard {
-    position: static;
-    grid-row: 1;
-  }
   .shelfRow {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 15px;
@@ -249,19 +183,6 @@
   .hearth .circleLine {
     flex-wrap: wrap;
   }
-  .portion {
-    gap: 5px;
-  }
-  .portion button {
-    padding: 7px;
-  }
-}
-
-.hearth .stepCard p {
-  color: #fff9ed;
-}
-.hearth .stepCard progress::-webkit-progress-value {
-  background: #ffd792;
 }
 .shelfRow button {
   grid-template-columns: minmax(0, 1fr);
@@ -274,7 +195,6 @@
   width: 100%;
   height: auto;
 }
-.hearth .mealGrid a,
 .hearth .circleLine {
   justify-content: flex-start;
 }

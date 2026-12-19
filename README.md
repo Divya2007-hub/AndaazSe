@@ -32,7 +32,6 @@ Choose **Start Recording** or **Explore Cookbook** to continue through sign-in. 
 | [Discover](https://andaazse.duckdns.org/discover) | Search community cookbooks, see the weekly top ten and find recommendations. |
 | [My Cookbook](https://andaazse.duckdns.org/cookbook) | Edit saved recipes, design your magazine and choose what to publish. |
 | [Collaborator](https://andaazse.duckdns.org/circles) | Invite people into a private kitchen circle and exchange selected recipes and voice recordings. |
-| [Cook Mode](https://andaazse.duckdns.org/cook) | Find a dish using pantry ingredients and cook it step by step. |
 | [Profile](https://andaazse.duckdns.org/profile) | Check your recipe count, top recipes and favourites, or sign out. |
 | [Start Recording](https://andaazse.duckdns.org/studio) | Capture a cooking conversation and turn it into an editable recipe. |
 
@@ -60,11 +59,15 @@ In the open magazine, use **Language** beside **Contents** to switch from the de
 
 ### How quantity suggestions work
 
+For phrases like *thoda sa* or *itna sa*, the app compares missing amounts with matching public Andaaz Se recipes. Each published book contributes at most one recipe. The comparison uses measured ingredients shared with the current batch and takes the median of at least two consistent estimates. Private recipes from other accounts and private circles stay out of the comparison.
+
+For example, one cup each of milk and water gives a starting estimate of about 3 cardamom pods and 1.9 teaspoons of tea leaves using the [chai references](docs/catalog.md#chai-comparisons). The cook can tap a quantity to change it before confirming. If the evidence is insufficient, the editor can still ask for a measurement.
+
 The quantity comparison uses the published catalog in [references.json](backend/data/references.json). Clear cup and measuring-spoon amounts can now provide a scale. Stated servings can help when no compatible main ingredient is measured. For example, [Nebraska Extension](https://food.unl.edu/recipe/strawberry-banana-smoothie/) and [Downshiftology](https://downshiftology.com/recipes/strawberry-banana-smoothie/) give a milk range of 120–160 ml per banana under the catalog's 240 ml cup convention. Reference amounts are suggestions until reviewed. Saved recipes keep their reviewed amounts.
 
 ### Discover and share
 
-Sign in to search **Discover** by dish, ingredient, cookbook title or author. Anyone with a direct public book or public cooking link can open it without signing in.
+Sign in to search **Discover** by dish, ingredient, cookbook title or author. Anyone with a direct public book can open it without signing in.
 
 In **My Cookbook**, open **Public recipes** and select the recipes to publish. Each published recipe is a snapshot of the method, tips and quantities. Review the text for personal details first. Publish again to refresh edited recipes, or clear the selection and save to withdraw the book. Deleting a saved recipe also withdraws it from publication.
 
@@ -73,14 +76,6 @@ In **My Cookbook**, open **Public recipes** and select the recipes to publish. E
 ### Profile and favourites
 
 **Profile** shows your total saved recipes and ranks your top recipes by the number of other signed-in readers who have favourited each one. Each reader counts once per recipe. Your own heart does not increase your ranking. Use the heart in My Cookbook or on an open community recipe to add it to your favourites. **Sign out** appears last.
-
-### Cook Mode
-
-Choose **Cook this recipe** from a saved recipe, a public book or a shared circle recipe. You can also start in Cook Mode and search personal and public dishes. Enter comma-separated pantry items such as `milk, ginger, tea` to match ingredient names and aliases. Results prioritise the fewest missing ingredients, then the most matches.
-
-- Set the original serving count if missing, then choose your batch size. Numeric amounts, ranges and matching quantities in steps scale together. Check partial additions manually. Timings and recorded instructions stay unchanged.
-- Tick off ingredients and follow one step at a time. Choose a suggested substitute or type your own. The original amount stays visible because substitutions do not convert quantities automatically.
-- Serving changes and substitutions apply only to the current session. The saved recipe stays intact.
 
 ### Collaborator and private voice playback
 
@@ -92,7 +87,7 @@ Create a kitchen circle with a nickname or join one with a single-use invitation
 | Current circle members | Selected recipes, book title and cover, without private uploads or transcripts | Only clips explicitly shared for that recipe with the speaker's permission |
 | Public readers | Published snapshots without personal photos, account details or transcripts | Never included |
 
-Enable private audio storage during recording to preserve the cook's voice. Replay available clips during review, on saved recipes, in the private magazine or in Cook Mode. Sharing voice with a circle is a separate choice per recipe. It gives **current and future members** access to the selected recipe's current clips.
+Enable private audio storage during recording to preserve the cook's voice. Replay available clips during review, on saved recipes and in the private magazine. Sharing voice with a circle is a separate choice per recipe. It gives **current and future members** access to the selected recipe's current clips.
 
 Members can leave, and the host can remove members or delete the circle. Departing members' contributions leave the circle. Personal recipes remain intact. The server checks access on each audio request, including requests for part of a recording. Revoking access cannot recall buffered or downloaded audio.
 
@@ -130,9 +125,6 @@ flowchart TD
     M -->|"Reviewed quantities"| N["Recipe PDF"]
     M -->|"Publish selected snapshots"| P["Discover"]
     M -->|"Share selected recipes"| Q["Read-only circle books"]
-    M --> R["Cook Mode"]
-    P --> R
-    Q --> R
     B -->|"Optional audio storage consent"| O["Backend upload to private Amazon S3"]
 ```
 
@@ -152,11 +144,11 @@ These screenshots show the current frontend running locally. The cooks, books, v
 
 | Recording studio | Language and voice consent |
 | --- | --- |
-| ![New recording button on the kitchen counter](docs/screenshots/studio.webp) | ![Hindi selected with separate recording and private storage checkboxes](docs/screenshots/record.webp) |
+| ![New recording button on the kitchen counter](docs/screenshots/studio.webp) | ![Separate consent for recording and private audio storage](docs/screenshots/record.webp) |
 
 | Draft and photo upload | Measurement editor |
 | --- | --- |
-| ![Gajar Ka Halwa draft with ingredient images and editable amounts](docs/screenshots/review.webp) | ![Visual controls for adjusting the amount of carrots](docs/screenshots/editor.webp) |
+| ![Masala Chai draft with scaled tea and cardamom suggestions](docs/screenshots/review.webp) | ![Editing a suggested amount of tea leaves](docs/screenshots/editor.webp) |
 
 ### Build a personal cookbook
 
@@ -164,7 +156,7 @@ These screenshots show the current frontend running locally. The cooks, books, v
 | --- | --- |
 | ![Sunday Kitchen cover beside its numbered recipe index](docs/screenshots/cookbook.webp) | ![Masala Chai spread with the language menu and private voice control](docs/screenshots/magazine.webp) |
 
-[Open the saved recipe view](docs/screenshots/saved.webp) to see where the cook can play a private recording, start Cook Mode or download the PDF.
+[Open the saved recipe view](docs/screenshots/saved.webp) to see where the cook can play a private recording or download the PDF.
 
 | Cover design | Public recipes |
 | --- | --- |
@@ -180,11 +172,7 @@ These screenshots show the current frontend running locally. The cooks, books, v
 | --- | --- |
 | ![Recipes ranked by distinct readers this week](docs/screenshots/trending.webp) | ![Personalised suggestions with matching ingredients](docs/screenshots/recommended.webp) |
 
-### Cook together
-
-| Pantry search | Step-by-step cooking |
-| --- | --- |
-| ![Cook Mode matching available ingredients to Masala Chai](docs/screenshots/pantry.webp) | ![Chai scaled to three servings with milk substitutes and the first step](docs/screenshots/cook.webp) |
+### Private sharing and export
 
 | Collaborator | PDF export |
 | --- | --- |
@@ -199,7 +187,7 @@ These screenshots show the current frontend running locally. The cooks, books, v
 3. **Compare like with like.** For a reference-based estimate, the engine filters incompatible variants, methods, units and duplicates. It scales each eligible reference to the known batch and takes the arithmetic mean of the scaled quantities.
 4. **Keep the evidence visible.** An inference stays distinct from a confirmed amount. If the dish is unfamiliar, contextual suggestions may still be possible. Missing evidence can leave a question for the cook.
 
-In one verified test, **1 kg of carrots** and two compatible references produced a **175 g sugar estimate**. The app marked it inferred. In the screenshot sample, the cook described carrots in bowls without a calibrated weight, so the sugar remained unresolved. Both outcomes preserve what the cook actually said.
+In one verified test, **1 kg of carrots** and two compatible references produced a **175 g sugar estimate**. The app marked it inferred. In the built-in halwa sample, the cook described carrots in bowls without a calibrated weight, so the sugar remained unresolved. Both outcomes preserve what the cook actually said.
 
 [Measurement rules](docs/estimation.md) · [Reference catalog and provenance](docs/catalog.md)
 

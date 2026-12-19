@@ -932,26 +932,8 @@ function BookPages({
           </Flip>
         )}
       </motion.div>
-      {r && (!publicView || circle || onRead) && (
-        <div className="cookReader">
-          <Link
-            className="btn"
-            to={
-              "/cook?recipe=" +
-              r.session_id +
-              (circle
-                ? "&circle=" + circle
-                : publicView
-                  ? "&book=" + book?.slug
-                  : "")
-            }
-          >
-            {hindi ? "पकाना शुरू करें" : "Cook this recipe"}
-          </Link>
-          {circle && (
-            <CircleVoice circle={circle} id={r.session_id} clips={r.voice} />
-          )}
-        </div>
+      {r && circle && (
+        <CircleVoice circle={circle} id={r.session_id} clips={r.voice} />
       )}
       {r && !publicView && (
         <div

@@ -22,11 +22,11 @@ def create_app(path):
     return gateway(path, create_workspace)
 
 
-def create_workspace(path):
+def create_workspace(path, published=None):
     app = FastAPI(title="Andaaz Se", docs_url=None, redoc_url=None, openapi_url=None)
     cloud = Cloud(path)
     app.state.cloud = cloud
-    store = Store(path)
+    store = Store(path, published)
     sockets = defaultdict(set)
 
     def read(sid, event=None, persist=True):

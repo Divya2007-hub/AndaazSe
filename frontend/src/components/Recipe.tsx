@@ -150,7 +150,7 @@ export function amount(q?: string, u?: string, upper?: string) {
     String(n) +
     " " +
     (u || "") +
-    (n !== 1 && ["cup", "bowl", "spoon", "piece", "handful"].includes(u || "")
+    (n !== 1 && ["cup", "bowl", "spoon", "piece", "handful", "pod"].includes(u || "")
       ? "s"
       : "")
   );

@@ -265,7 +265,9 @@ function Session({ id, review }: { id: string; review: boolean }) {
       )}
       {review ? (
         <Heading draft r={projected}>
-          {!details && <PhotoPicker r={projected} slot="cover" update={setPhotos} />}
+          {!details && (
+            <PhotoPicker r={projected} slot="cover" update={setPhotos} />
+          )}
         </Heading>
       ) : s.complete ? (
         <div className="studioStatus">
@@ -386,11 +388,20 @@ function Session({ id, review }: { id: string; review: boolean }) {
                     <div className="line" key={index}>
                       <span>
                         {bilingual(item.ingredient, recipeLocale(projected))}
+                        {item.comparison && (
+                          <small className="block font-normal">
+                            {item.comparison}
+                          </small>
+                        )}
                       </span>
                       {node(
                         index,
                         bilingual(
-                          quantity + " " + unit,
+                          quantity +
+                            " " +
+                            (unit === "pod" && quantity !== "1"
+                              ? "pods"
+                              : unit),
                           recipeLocale(projected),
                           true,
                         ),

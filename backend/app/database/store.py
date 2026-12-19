@@ -9,7 +9,8 @@ from . import ledger
 
 
 class Store:
-    def __init__(self, path):
+    def __init__(self, path, published=None):
+        self.published = published
         self.path = path
         with closing(sqlite3.connect(path)) as db:
             ledger.initialize(db)
@@ -42,7 +43,7 @@ class Store:
             state["context"] = memory.context(db, sid, state)
             if state["complete"]:
                 state["conversation"] = conversation_tool(db, sid, state)
-            state["estimation"] = ledger.snapshot(db, sid, state, persist)
+            state["estimation"] = ledger.snapshot(db, sid, state, persist, self.published)
             if state["complete"]:
                 state["reconciliation"] = reconstruction_tool(db, sid, state)()
                 state.pop("conversation", None)

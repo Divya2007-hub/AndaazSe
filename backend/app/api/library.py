@@ -35,6 +35,21 @@ def snapshot(recipe, key):
                 estimation=dict(batch=dict(items=rows, optional=[]), unknown=[]))
 
 
+def measures(connection, titles):
+    """At most one public snapshot per book. Never load private workspaces."""
+    marks = ",".join("?" for _ in titles)
+    with connection() as db:
+        rows = db.execute(f"""
+            SELECT json_extract(recipe, '$.estimation.batch.items')
+            FROM publications WHERE rowid IN (
+                SELECT max(rowid) FROM publications
+                WHERE lower(trim(json_extract(recipe, '$.title'))) IN ({marks})
+                GROUP BY slug
+            ) ORDER BY rowid DESC LIMIT 100
+        """, tuple(titles)).fetchall()
+    return [json.loads(raw) for raw, in rows if raw]
+
+
 def install(app, connection, directory, owner):
     with connection() as db:
         db.executescript("""
@@ -42,6 +57,8 @@ def install(app, connection, directory, owner):
           owner TEXT PRIMARY KEY, slug TEXT UNIQUE, design TEXT, updated INTEGER);
         CREATE TABLE IF NOT EXISTS publications (
           slug TEXT, source TEXT, id TEXT UNIQUE, recipe TEXT, PRIMARY KEY(slug,source));
+        CREATE INDEX IF NOT EXISTS publication_dish
+          ON publications(lower(trim(json_extract(recipe, '$.title'))));
         CREATE TABLE IF NOT EXISTS recipe_hearts (
           recipe TEXT, reader TEXT, PRIMARY KEY(recipe, reader));
         CREATE INDEX IF NOT EXISTS hearts_by_reader ON recipe_hearts(reader);

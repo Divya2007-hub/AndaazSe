@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { BookOpen, Users, ChefHat, Mic, ArrowRight } from "lucide-react";
+import { BookOpen, Users, Mic, ArrowRight } from "lucide-react";
 import { Start } from "../components/Layout";
 import { ShelfPreview, ChaiExample } from "./HomeFeatures";
 
@@ -56,11 +56,11 @@ export default function Home() {
               action: "Explore Collaborator",
             },
             {
-              Icon: ChefHat,
-              title: "Cook together",
-              text: "Enter what’s in your kitchen, find a recipe and adjust the servings. Cook Mode suggests swaps and guides you one step at a time.",
-              to: "/cook",
-              action: "Try Cook Mode",
+              Icon: BookOpen,
+              title: "Find the right amount",
+              text: "Say “thoda sa” as you normally would. Andaaz Se compares similar recipes and suggests an amount for your batch. You decide what goes in your book.",
+              to: "/discover",
+              action: "Discover recipes",
             },
           ].map(({ Icon, title, text, to, action }) => (
             <article key={to}>

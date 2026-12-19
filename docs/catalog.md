@@ -119,3 +119,17 @@ Selected measurements only. International measurements adapted from [Micah Cochr
 Besan Ladoo · [Cook With Manali](https://www.cookwithmanali.com/besan-ladoo/) · measured subset of gram flour, ghee and bura.
 
 - [MAGGI India preparation FAQ](https://www.maggi.in/en/from-our-kitchen/) — 210 ml water per 70 g Indian masala noodle pack. Used for plain noodles only. Product variants and methods can differ.
+
+
+## Chai comparisons
+
+The [comparison service](../backend/app/services/comparisons.py) scales tea and cardamom by the combined measured milk and water volume. If only one liquid is measured, it uses that liquid. One cup is 240 ml. Whole pods round to the nearest pod. Estimates require confirmation.
+
+| Recipe | Milk | Water | Cardamom | Loose tea |
+| --- | --- | --- | --- | --- |
+| [Buttered Veg](https://www.butteredveg.com/authentic-traditional-masala-chai-recipe/) | 1 cup | 1 cup | 3 pods | — |
+| [Indian Veggie Delight](https://www.indianveggiedelight.com/indian-masala-chai/) | 1 cup | 1 cup | 2–3 pods | 2–3 tsp |
+| [Farmah’s](https://indiensupermarkt.com/masala-chai/) | 250 ml | 250 ml | — | 2 tsp |
+| [Maa Di Rasoi](https://maadirasoi.com/recipes/masala-chai/) | 200 ml | 300 ml | — | 2 tsp |
+
+Only the listed measurements participate. Ranges use their midpoint. Public book contributions can change the median. The comparison excludes unconfirmed estimates, ranges and optional additions from public snapshots.

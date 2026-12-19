@@ -9,7 +9,6 @@ import {
 import {
   Compass,
   Users,
-  ChefHat,
   CircleUserRound,
   Menu,
   X,
@@ -133,10 +132,6 @@ export function Layout() {
                   <Users size={17} />
                   Collaborator
                 </NavLink>
-                <NavLink to="/cook">
-                  <ChefHat size={17} />
-                  Cook Mode
-                </NavLink>
                 <NavLink to="/profile">
                   <CircleUserRound size={18} />
                   Profile
@@ -165,9 +160,6 @@ export function Layout() {
         {location.pathname === "/" ||
         (location.pathname === "/discover" &&
           !!new URLSearchParams(location.search).get("book")) ||
-        (location.pathname === "/cook" &&
-          !!new URLSearchParams(location.search).get("book") &&
-          !new URLSearchParams(location.search).has("circle")) ||
         user ? (
           <Outlet />
         ) : user === undefined ? (

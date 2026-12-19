@@ -142,9 +142,6 @@ export function Viewer() {
         <EditRecipe r={r} />
       </div>
       <Heading r={r}>
-        <Link className="btn" to={"/cook?recipe=" + r.session_id}>
-          Cook this recipe
-        </Link>
         <Export r={r} />
       </Heading>
       <article className="paper recipeBody">

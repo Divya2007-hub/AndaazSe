@@ -106,7 +106,7 @@ def targets(group, scale, units):
     ]
 
 
-def project(state, refs, settings, profile, unknown):
+def project(state, refs, settings, profile, unknown, published=None):
     conversation = state.get("conversation", {})
     covered = conversation.get("covered", [])
     if covered:
@@ -523,13 +523,16 @@ def project(state, refs, settings, profile, unknown):
     batch = summarize(state, directions, ledger, unknown, estimates)
     from .batch import finish_batch
 
+    if state.get("complete"):
+        from .comparisons import suggest
+        suggest(batch["items"], dish or title, published)
     finish_batch(batch, conversation, portions)
     from .quantities import decorate
     decorate(batch, extras, conversation)
     resolved = {
         pid: item
         for item in batch["items"]
-        if item["estimated"] and item["note"].startswith(("Suggested ratio", "Suggested small amount"))
+        if item["estimated"] and item["note"].startswith(("Suggested ratio", "Suggested small amount", "Scaled from"))
         for pid in item["ids"]
     }
     details = variables(state, directions, estimates, ledger)
@@ -541,7 +544,7 @@ def project(state, refs, settings, profile, unknown):
                 unit=item["unit"],
                 status="INFERRED",
                 explanation=item["note"],
-                evidence=["model estimate" if item["note"].startswith("Suggested small") else "conversation ratio"],
+                evidence=[item.get("comparison") or ("model estimate" if item["note"].startswith("Suggested small") else "conversation ratio")],
             )
     batch["covered"].extend(covered)
     return dict(

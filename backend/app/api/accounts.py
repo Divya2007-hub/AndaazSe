@@ -281,7 +281,10 @@ def gateway(path, factory):
                         return await deny(503)
                     del workspaces[victim]
                     busy.pop(victim, None)
-                workspaces[uid] = factory(directory / (uid + ".sqlite"))
+                workspaces[uid] = factory(
+                    directory / (uid + ".sqlite"),
+                    published=lambda titles: library.measures(connection, titles),
+                )
             workspace = workspaces.pop(uid)
             workspaces[uid] = workspace
 
