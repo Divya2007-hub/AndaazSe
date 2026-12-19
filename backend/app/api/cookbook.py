@@ -260,7 +260,7 @@ def cookbook(path, read, cloud):
             return [
                 unpack(row, db)
                 for row in db.execute(
-                    "SELECT data,favorite FROM recipes ORDER BY rowid DESC"
+                    "SELECT data,favorite FROM recipes ORDER BY rowid ASC"
                 )
             ]
 

@@ -88,7 +88,9 @@ export function Cover({ title }: { title: string }) {
 export function Heading({
   r,
   children,
+  draft = false,
 }: {
+  draft?: boolean;
   r: Partial<Recipe>;
   children?: ReactNode;
 }) {
@@ -102,7 +104,7 @@ export function Heading({
       <div>
         <div className="eyebrow">{r.category || "Family recipe"}</div>
         <h1>{r.title || "Name your recipe"}</h1>
-        {r.title && !r.photos?.cover && !localDish(r.title) && (
+        {!draft && r.title && !r.photos?.cover && !localDish(r.title) && (
           <CreditLink name={r.title} dish />
         )}
         {r.family && (
@@ -352,7 +354,8 @@ export function Ingredients({
           </>
         )}
       </ul>
-      {s.complete &&
+      {!visual &&
+        s.complete &&
         s.estimation.batch?.items.some(
           (i, n) =>
             !localFood(i.ingredient) && !(s as Recipe).photos?.["i" + n],

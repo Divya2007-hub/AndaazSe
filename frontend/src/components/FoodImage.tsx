@@ -134,6 +134,7 @@ function usePhoto(name: string, dish: boolean) {
   }, [key, name]);
   return result?.key === key ? result.data : undefined;
 }
+export const DraftImages = createContext(false);
 export function FoodImage({
   name,
   dish = false,
@@ -147,6 +148,7 @@ export function FoodImage({
   className?: string;
   children?: ReactNode;
 }) {
+  const draft = useContext(DraftImages);
   const original = name.toLowerCase().trim(),
     term = dish ? original : aliases[original] || original;
   const photo = usePhoto(term, dish);
@@ -164,7 +166,7 @@ export function FoodImage({
     return (
       <img
         src={"data:image/webp;base64," + photo.image}
-        title={byline}
+        title={draft ? undefined : byline}
         alt={name + " · illustrative photo"}
         className={className}
         style={{ objectFit: "cover", borderRadius: dish ? undefined : "50%" }}

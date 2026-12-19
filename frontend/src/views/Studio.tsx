@@ -1,3 +1,4 @@
+import { DraftImages } from "../components/FoodImage";
 import { Calibration } from "../components/Quantities";
 import { Intelligence } from "../components/Intelligence";
 import {
@@ -64,7 +65,11 @@ export function Begin() {
 }
 export default function Studio({ review = false }: { review?: boolean }) {
   const { id } = useParams();
-  return <Session key={id} id={id!} review={review} />;
+  return (
+    <DraftImages.Provider value={true}>
+      <Session key={id} id={id!} review={review} />
+    </DraftImages.Provider>
+  );
 }
 function Session({ id, review }: { id: string; review: boolean }) {
   const { state: s, error, busy, send, run, accept } = useSession(id),
@@ -258,7 +263,7 @@ function Session({ id, review }: { id: string; review: boolean }) {
         </p>
       )}
       {review ? (
-        <Heading r={projected}>
+        <Heading draft r={projected}>
           <button className="editLink" onClick={() => openDetails(true)}>
             <Pencil size={18} />
             Edit Recipe

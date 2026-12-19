@@ -36,6 +36,11 @@ def test_private_to_public_and_back(tmp_path):
         assert book.json()["author"] == "Pen name"
         recipe = book.json()["recipes"][0]
         assert recipe["title"] == "Dal"
+        updated = dict(design, cover="royal-thali", selected=[])
+        saved = cook.put("/library/mine?design_only=true", json=updated).raise_for_status().json()
+        assert saved["selected"] == [sid]
+        assert guest.get(url).json()["cover"] == "royal-thali"
+        assert guest.get(url).json()["recipes"][0] == recipe
         read = "/library/open/" + recipe["session_id"]
         cook.post(read).raise_for_status()
         assert guest.get("/library").json()[0]["recipes"][0]["reads"] == 0

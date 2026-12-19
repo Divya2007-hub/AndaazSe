@@ -15,7 +15,7 @@ class Book(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     title: str = Field(min_length=1, max_length=48)
     author: str = Field(min_length=1, max_length=32)
-    cover: Literal["paneer-butter-masala", "halwa", "chai", "dal", "chaat", "poha", "feast"]
+    cover: Literal["paneer-butter-masala", "halwa", "chai", "dal", "chaat", "poha", "feast", "royal-thali", "mango-season", "cocoa-studio"]
     color: Literal["clay", "olive", "berry", "ink", "saffron", "rose"]
     selected: list[UUID] = Field(max_length=500)
 
@@ -67,7 +67,7 @@ def install(app, connection, directory, owner):
             return settings(db, uid)
 
     @app.put("/library/mine")
-    def save(request: Request, book: Book):
+    def save(request: Request, book: Book, design_only: bool = False):
         uid = account(request)
         selected = list(dict.fromkeys(map(str, book.selected)))
         with connection() as db, db:
@@ -76,6 +76,8 @@ def install(app, connection, directory, owner):
             slug = current["slug"] if current else uuid4().hex
             design = book.model_dump_json(exclude={"selected"})
             db.execute("INSERT OR REPLACE INTO books VALUES(?,?,?,?)", (uid, slug, design, time.time()))
+            if design_only:
+                return settings(db, uid)
             old = dict(db.execute("SELECT source,id FROM publications WHERE slug=?", (slug,)))
             for sid, key in old.items():
                 if sid not in selected:
@@ -86,7 +88,8 @@ def install(app, connection, directory, owner):
                 if not path.exists():
                     raise HTTPException(404, "Recipe not found")
                 with closing(sqlite3.connect(path)) as kitchen:
-                    for sid in selected:
+                    order = {row[0]: n for n, row in enumerate(kitchen.execute("SELECT id FROM recipes ORDER BY rowid"))}
+                    for sid in sorted(selected, key=lambda key: order.get(key, -1)):
                         row = kitchen.execute("SELECT data FROM recipes WHERE id=?", (sid,)).fetchone()
                         if not row:
                             raise HTTPException(404, "Recipe not found")

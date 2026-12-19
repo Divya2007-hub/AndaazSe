@@ -14,7 +14,7 @@ import {
   useMemo,
   type CSSProperties,
 } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeft,
@@ -32,7 +32,6 @@ import { photoUrl } from "../components/Recipe";
 import {
   ingredientGroups,
   bilingual,
-  recipeLocale,
   printAmount,
 } from "../components/foodCatalog";
 import { PhotoPicker } from "../components/VisualEditor";
@@ -292,7 +291,7 @@ function paginate(
   if (t(r.title).length > 32 || info[0].map(t).join(" ").length > 88)
     paragraph(info[0].map(t).join(" · "));
   const items = rows(r);
-  const locale = t === original ? recipeLocale(r) : "en";
+  const locale = "en";
   ingredientGroups(items).forEach(([index, ...extras]) => {
     const item = items[index];
     const name = bilingual(t(item.ingredient), locale);
@@ -516,13 +515,26 @@ function useBookLanguage(data?: Recipe[], book?: Design | null) {
   }
 
   const print = translation;
-  async function language(value: string) {
+  const sourceKey = data?.map((r) => r.session_id).join(",");
+  useEffect(() => {
+    if (!data?.length) return;
+    const needsEnglish = /[\u0900-\u097f\u0a80-\u0aff]/.test(
+      [
+        book?.title,
+        ...data.flatMap((r) => [...sections(r).flat(), r.category, r.cuisine]),
+      ].join(" "),
+    );
+    if (needsEnglish) void language("en", true);
+    return () => request.current?.abort();
+  }, [sourceKey]);
+  async function language(value: string, automatic = false) {
     if (!data) return;
     status("");
     if (!value) {
       setTranslation(undefined);
       return;
     }
+    request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
     status("Translating…");
@@ -532,15 +544,14 @@ function useBookLanguage(data?: Recipe[], book?: Design | null) {
         value,
         controller.signal,
         book?.title,
+        automatic,
       );
       if (controller.signal.aborted) return;
       setTranslation({ t, language: value });
       status("");
     } catch {
       if (controller.signal.aborted) return;
-      status(
-        "Translation failed. Try desktop Chrome with language packs enabled. Original amounts preserved.",
-      );
+      status("Translation unavailable. Saved text retained.");
     }
   }
 
@@ -558,7 +569,10 @@ type ReaderProps = {
   control?: ReturnType<typeof useBookLanguage>;
 };
 export function Reader(props: ReaderProps) {
-  const local = useBookLanguage(props.data, props.book);
+  const local = useBookLanguage(
+    props.control ? undefined : props.data,
+    props.book,
+  );
   const control = props.control ?? local;
   const pageRef = useRef(props.destination);
   const lang = control.print?.language ?? "";
@@ -732,6 +746,9 @@ function BookPages({
                 key={recipe.session_id}
                 onClick={() => go(recipe.session_id)}
               >
+                <small className="recipeNumber">
+                  {String(data.indexOf(recipe) + 1).padStart(2, "0")}
+                </small>
                 <Thumb r={recipe} />
                 <strong>{t(recipe.title)}</strong>
                 <b>{starts.get(recipe.session_id)}</b>
@@ -803,11 +820,7 @@ function BookPages({
                   <Art r={r} slot={b.slot} item={b.item} />
                   <div>
                     <strong>{b.text}</strong>
-                    <span>
-                      {t(
-                        label(b.item, t === original ? recipeLocale(r) : "en"),
-                      )}
-                    </span>
+                    <span>{t(label(b.item))}</span>
                   </div>
                 </div>
               ) : b.heading ? (
@@ -845,19 +858,26 @@ function BookPages({
         >
           {hindi ? "विषय सूची" : "Contents"}
         </button>
-        <select
-          aria-label="Book language"
-          value={control.print?.language ?? ""}
-          disabled={control.message === "Translating…"}
-          onChange={(e) => control.language(e.target.value)}
-        >
-          <option value="">Original</option>
-          <option value="en">English</option>
-          <option value="hi">हिन्दी</option>
-        </select>
+        <label className="bookLanguage">
+          Language
+          <select
+            aria-label="Book language"
+            value={control.print?.language ?? "en"}
+            disabled={control.message === "Translating…"}
+            onChange={(e) => control.language(e.target.value)}
+          >
+            <option value="en">English</option>
+            <option value="hi">हिन्दी</option>
+          </select>
+        </label>
         {control.message && (
           <small role="status">
             {control.message}
+            {control.message.startsWith("Translation unavailable") && (
+              <button onClick={() => control.language("en")}>
+                Retry English
+              </button>
+            )}
             {control.message === "Translating…" && (
               <button onClick={control.cancelTranslation}>Cancel</button>
             )}
@@ -1001,6 +1021,7 @@ async function translateBook(
   targetLanguage: string,
   signal: AbortSignal,
   title?: string,
+  automatic = false,
 ): Promise<Translate> {
   type Model = {
     translate: (text: string) => Promise<string>;
@@ -1041,7 +1062,13 @@ async function translateBook(
         if (item.note) strings.add(item.note);
       }
     }
+    if (
+      targetLanguage === "en" &&
+      ![...strings].some((line) => /[\u0900-\u097f\u0a80-\u0aff]/.test(line))
+    )
+      return original;
     if (!model || [...strings].some((line) => /[\u0a80-\u0aff]/.test(line))) {
+      if (automatic) throw Error();
       if (
         !confirm(
           "On-device translation is unavailable. If signed in, send the printed cookbook text to Google Gemini for translation?",
@@ -1103,6 +1130,7 @@ export default function Magazine({
   change,
   update,
 }: Props) {
+  const navigate = useNavigate();
   const [selected, select] = useState<string>(),
     [pending, pick] = useState(""),
     [focus, setFocus] = useState(false);
@@ -1151,70 +1179,85 @@ export default function Magazine({
         />
       ) : (
         <>
-          <div
-            className="zSearch"
-            onBlur={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget)) setFocus(false);
-            }}
-          >
-            <Search />
-            <input
-              ref={input}
-              type="search"
-              aria-label="Search recipes"
-              placeholder="What are we craving today?"
-              value={search}
-              onFocus={() => setFocus(true)}
-              onChange={(e) => {
-                find(e.target.value);
-                setFocus(true);
+          <div className="bookSearchRow">
+            <button
+              className="bookBack"
+              aria-label="Back"
+              onClick={() =>
+                history.state?.idx > 0
+                  ? navigate(-1)
+                  : navigate("/", { replace: true })
+              }
+            >
+              <ArrowLeft size={19} />
+              <span>Back</span>
+            </button>
+            <div
+              className="zSearch"
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) setFocus(false);
               }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && list?.length) pick(list[0].session_id);
-                if (e.key === "Escape") setFocus(false);
-                if (e.key === "ArrowDown") {
-                  e.preventDefault();
-                  input.current?.parentElement
-                    ?.querySelector("button")
-                    ?.focus();
-                }
-              }}
-            />
-            {focus && search.trim() && (
-              <div
-                className="zSuggestions"
+            >
+              <Search />
+              <input
+                ref={input}
+                type="search"
+                aria-label="Search recipes"
+                placeholder="What are we craving today?"
+                value={search}
+                onFocus={() => setFocus(true)}
+                onChange={(e) => {
+                  find(e.target.value);
+                  setFocus(true);
+                }}
                 onKeyDown={(e) => {
-                  const item = e.target as HTMLElement;
-                  if (e.key === "Escape") {
-                    input.current?.focus();
-                    setFocus(false);
-                  }
-                  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                  if (e.key === "Enter" && list?.length)
+                    pick(list[0].session_id);
+                  if (e.key === "Escape") setFocus(false);
+                  if (e.key === "ArrowDown") {
                     e.preventDefault();
-                    const el =
-                      e.key === "ArrowDown"
-                        ? item.nextElementSibling
-                        : item.previousElementSibling || input.current;
-                    if (el instanceof HTMLElement) el.focus();
+                    input.current?.parentElement
+                      ?.querySelector("button")
+                      ?.focus();
                   }
                 }}
-              >
-                {list?.map((r) => (
-                  <button
-                    key={r.session_id}
-                    className={pending === r.session_id ? "chosen" : ""}
-                    onClick={() => pick(r.session_id)}
-                  >
-                    <Thumb r={r} />
-                    {print ? print.t(r.title) : r.title}
-                    <ArrowRight />
-                  </button>
-                ))}
-                {!list?.length && "No matching recipes"}
-              </div>
-            )}
+              />
+              {focus && search.trim() && (
+                <div
+                  className="zSuggestions"
+                  onKeyDown={(e) => {
+                    const item = e.target as HTMLElement;
+                    if (e.key === "Escape") {
+                      input.current?.focus();
+                      setFocus(false);
+                    }
+                    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                      e.preventDefault();
+                      const el =
+                        e.key === "ArrowDown"
+                          ? item.nextElementSibling
+                          : item.previousElementSibling || input.current;
+                      if (el instanceof HTMLElement) el.focus();
+                    }
+                  }}
+                >
+                  {list?.map((r) => (
+                    <button
+                      key={r.session_id}
+                      className={pending === r.session_id ? "chosen" : ""}
+                      onClick={() => pick(r.session_id)}
+                    >
+                      <Thumb r={r} />
+                      {print ? print.t(r.title) : r.title}
+                      <ArrowRight />
+                    </button>
+                  ))}
+                  {!list?.length && "No matching recipes"}
+                </div>
+              )}
+            </div>
+            {error && <p role="alert">{error}</p>}
           </div>
-          {error && <p role="alert">{error}</p>}
           <Customize book={book} recipes={data ?? []} save={set} />
           <div className="zDesk">
             <button
@@ -1263,17 +1306,28 @@ export default function Magazine({
                 <span>✳</span>
               </h2>
               <div className="zFilters">
-                <select
-                  aria-label="Magazine language"
-                  value={print?.language ?? ""}
-                  disabled={!data?.length || message === "Translating…"}
-                  onChange={(e) => language(e.target.value)}
-                >
-                  <option value="">As saved</option>
-                  <option value="en">English</option>
-                  <option value="hi">हिन्दी</option>
-                </select>
-                {message && <span role="status">{message}</span>}
+                <label className="bookLanguage">
+                  Language
+                  <select
+                    aria-label="Magazine language"
+                    value={print?.language ?? "en"}
+                    disabled={!data?.length || message === "Translating…"}
+                    onChange={(e) => language(e.target.value)}
+                  >
+                    <option value="en">English</option>
+                    <option value="hi">हिन्दी</option>
+                  </select>
+                </label>
+                {message && (
+                  <span role="status">
+                    {message}
+                    {message.startsWith("Translation unavailable") && (
+                      <button onClick={() => language("en")}>
+                        Retry English
+                      </button>
+                    )}
+                  </span>
+                )}
                 {message === "Translating…" && (
                   <button onClick={cancelTranslation}>
                     Cancel translation
@@ -1323,7 +1377,9 @@ export default function Magazine({
                     aria-label={"Read " + r.title}
                     onClick={() => pick(r.session_id)}
                   >
-                    <small>{String(i + 1).padStart(2, "0")}</small>
+                    <small>
+                      {String((data?.indexOf(r) ?? i) + 1).padStart(2, "0")}
+                    </small>
                     <Thumb r={r} />
                     <strong>{print ? print.t(r.title) : r.title}</strong>
                     <ArrowRight size={19} />

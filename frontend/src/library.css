@@ -598,3 +598,67 @@ dialog:has(.libForm) {
     0 0 0 1cqw var(--cover),
     0 0 0 1.4cqw currentColor;
 }
+
+.libCover.premium {
+  background-size: cover;
+  background-position: center;
+  color: #fff6dc;
+  text-shadow: 0 1px 5px #240c04a3;
+}
+.libCover.premium strong {
+  top: 10%;
+  height: 26%;
+  font-weight: 670;
+  line-height: 0.98;
+}
+.libCover.premium .issueTop,
+.libCover.premium .issueBy {
+  position: absolute;
+  left: 8%;
+  width: 84%;
+  font:
+    700 3.4cqw/1.2 "DM Sans Variable",
+    sans-serif;
+  letter-spacing: 0.15em;
+  overflow-wrap: anywhere;
+}
+.issueTop {
+  top: 6%;
+}
+.issueBy {
+  bottom: 6%;
+  text-transform: uppercase;
+}
+.libCover.premium.mango-season strong {
+  font-family: Anton, sans-serif;
+  text-transform: uppercase;
+  color: #ffec9c;
+  letter-spacing: 0;
+}
+.libCover.premium.cocoa-studio strong {
+  font-style: italic;
+}
+.libCover.premium.mango-season:before,
+.libCover.premium.cocoa-studio:before {
+  display: none;
+}
+.libSettings {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 600px) {
+  .zine .libSettings {
+    gap: 9px;
+    width: 96%;
+  }
+  .zine .libEdit {
+    padding: 8px 10px;
+    font-size: 13px;
+    gap: 5px;
+  }
+  .zine .libSettings > a,
+  .zine .libSettings > span {
+    width: 100%;
+    justify-content: center;
+  }
+}

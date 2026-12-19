@@ -878,3 +878,91 @@
     max-width: 90px;
   }
 }
+
+.bookSearchRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: min(92%, 800px);
+  margin: 0 auto 34px;
+}
+.bookSearchRow .zSearch {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.zine .bookBack {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fffdf2;
+  border: 2px solid #241a1c;
+  border-radius: 40px;
+  height: 60px;
+  padding: 0 20px;
+  font-weight: 700;
+  box-shadow: 3px 4px #241a1c;
+}
+.zine .bookBack:hover {
+  background: #ffdf43;
+}
+.zine .zEntry button:first-child,
+.zFlip .zText.zToc button {
+  display: grid;
+  grid-template-columns: 2ch 48px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  justify-content: start;
+  text-align: left;
+}
+.zine .zEntry button:first-child strong,
+.zFlip .zText.zToc strong {
+  justify-self: start;
+  overflow-wrap: anywhere;
+}
+.zToc button .recipeNumber,
+.zEntry button:first-child small {
+  font:
+    700 13px/1.2 "DM Sans Variable",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #993519;
+  margin: 0;
+}
+.bookLanguage {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.zFilters .bookLanguage select {
+  width: auto;
+}
+@media (max-width: 600px) {
+  .bookSearchRow {
+    gap: 10px;
+  }
+  .zine .bookBack {
+    width: 48px;
+    height: 48px;
+    padding: 0;
+  }
+  .bookBack span {
+    display: none;
+  }
+  .zSearch input {
+    font-size: 14px;
+  }
+  .zine .zEntry button:first-child,
+  .zFlip .zText.zToc button {
+    grid-template-columns: 2ch 38px minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .zEntry button:first-child > svg {
+    display: none;
+  }
+  .zRail .bookLanguage {
+    font-size: 11px;
+  }
+}

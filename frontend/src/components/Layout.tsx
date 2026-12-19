@@ -6,14 +6,7 @@ import {
   useNavigate,
   useNavigationType,
 } from "react-router-dom";
-import {
-  Menu,
-  X,
-  ArrowUpRight,
-  BookOpen,
-  ArrowLeft,
-  ArrowRight,
-} from "lucide-react";
+import { Menu, X, ArrowUpRight, BookOpen, ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Account, resetPrivateData } from "./Account";
 import { api } from "../services/api";
@@ -51,8 +44,7 @@ function PageControls() {
       return { keys: [...keys.slice(0, index + 1), key], index: index + 1 };
     });
   }, [key, action]);
-  const forward = trail.index < trail.keys.length - 1;
-  if (pathname === "/" && !forward) return null;
+  if (pathname === "/" || pathname === "/cookbook") return null;
   const parent = pathname.startsWith("/recipe/")
     ? "/cookbook"
     : pathname.startsWith("/studio/")
@@ -71,9 +63,6 @@ function PageControls() {
         onClick={() => (trail.index ? go(-1) : go(parent, { replace: true }))}
       >
         <ArrowLeft size={19} /> Back
-      </button>
-      <button disabled={!forward} onClick={() => go(1)}>
-        Forward <ArrowRight size={19} />
       </button>
     </div>
   );
