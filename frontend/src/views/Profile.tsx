@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, BookOpen, Heart, LogOut, Trophy } from "lucide-react";
+import {
+  ArrowUpRight,
+  BookOpen,
+  Heart,
+  LogOut,
+  Pencil,
+  Trophy,
+} from "lucide-react";
 import { api } from "../services/api";
 import { resetPrivateData } from "../components/Account";
 import type { Recipe } from "../types";
@@ -15,6 +22,7 @@ type Data = Community & { name: string; recipes: Recipe[] };
 export default function Profile() {
   const [data, set] = useState<Data>(),
     [error, fail] = useState(""),
+    [draft, edit] = useState<string | null>(null),
     [busy, lock] = useState(false);
   useEffect(() => {
     Promise.all([
@@ -52,7 +60,72 @@ export default function Profile() {
           <div className="profileIntro">
             <div>
               <div className="eyebrow">My profile</div>
-              <h1>{data.name}</h1>
+              {draft === null ? (
+                <div className="profileName">
+                  <h1>{data.name}</h1>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => edit(data.name)}
+                  >
+                    <Pencil size={16} /> Edit name
+                  </button>
+                </div>
+              ) : (
+                <form
+                  className="profileNameForm"
+                  onSubmit={async (event) => {
+                    event.preventDefault();
+                    if (busy || !draft.trim()) return;
+                    lock(true);
+                    fail("");
+                    try {
+                      const user = await api<{ name: string }>(
+                        "/auth/me",
+                        "PATCH",
+                        { name: draft },
+                      );
+                      set({ ...data, name: user.name });
+                      edit(null);
+                    } catch {
+                      fail("Couldn’t save your name. Please try again.");
+                    } finally {
+                      lock(false);
+                    }
+                  }}
+                >
+                  <label>
+                    Display name
+                    <input
+                      autoFocus
+                      required
+                      maxLength={80}
+                      value={draft}
+                      disabled={busy}
+                      onFocus={(event) => event.target.select()}
+                      onChange={(event) => edit(event.target.value)}
+                    />
+                  </label>
+                  <small>
+                    Your sign-in and cookbook author name stay the same.
+                  </small>
+                  <div className="profileName">
+                    <button className="btn" disabled={busy || !draft.trim()}>
+                      Save name
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        edit(null);
+                        fail("");
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
             <Link to="/cookbook">
               <BookOpen size={22} />

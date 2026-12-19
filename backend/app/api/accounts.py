@@ -46,6 +46,7 @@ def gateway(path, factory):
     with connection() as db:
         db.executescript("""
         CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT UNIQUE,salt BLOB,password BLOB);
+        CREATE TABLE IF NOT EXISTS custom_names(uid TEXT PRIMARY KEY, name TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS tokens(hash TEXT PRIMARY KEY,owner TEXT,expires INTEGER);
         """)
     production = os.getenv("ANDAAZ_ENV") == "production"
@@ -155,11 +156,33 @@ def gateway(path, factory):
             return {"name": None}
         # Older social sessions only have a generated internal username.
         with connection() as db:
+            custom = db.execute(
+                "SELECT name FROM custom_names WHERE uid=?", (user[0],)
+            ).fetchone()
+            if custom:
+                return {"name": custom[0]}
             profile = db.execute(
                 "SELECT display_name FROM identities LEFT JOIN profile_names USING(uid) "
                 "WHERE uid=? LIMIT 1", (user[0],)
             ).fetchone()
         return {"name": (profile[0] or "Home cook") if profile else user[1]}
+
+    @auth.patch("/auth/me")
+    def edit_name(request: Request, body: dict):
+        user = owner(request.state.token)
+        if not user:
+            return error(401, "Sign in to change your name")
+        raw = body.get("name")
+        name = " ".join(raw.split()) if isinstance(raw, str) else ""
+        if not 1 <= len(name) <= 80 or not name.isprintable():
+            return error(422, "Enter a display name of 1 to 80 characters")
+        with connection() as db, db:
+            db.execute(
+                "INSERT INTO custom_names VALUES(?,?) ON CONFLICT(uid) "
+                "DO UPDATE SET name=excluded.name",
+                (user[0], name),
+            )
+        return {"name": name}
 
     @auth.get("/health")
     def health():

@@ -122,9 +122,13 @@ def test_origin_and_ownership(tmp_path, monkeypatch, origin):
                     and "Secure" in response.headers["set-cookie"]
                 )
 
+        assert c.patch("/auth/me", json={"name": "Guest"}).status_code == 401
         account = dict(name="cook@example.org", password=str(uuid4()))
         c.post("/auth/register", json=account).raise_for_status()
         assert c.get("/auth/me").json()["name"] == account["name"]
+        for invalid in ["  ", "x" * 81, None]:
+            assert c.patch("/auth/me", json={"name": invalid}).status_code == 422
+        c.patch("/auth/me", json={"name": "  Mira   Rao "}).raise_for_status()
         password_session = c.post("/sessions").json()["session_id"]
         login()
         assert c.get("/sessions/" + password_session).status_code == 404
@@ -137,8 +141,13 @@ def test_origin_and_ownership(tmp_path, monkeypatch, origin):
         who = "one"
         login()
         assert c.get("/auth/me").json()["name"] == "Meera"
+        c.patch("/auth/me", json={"name": "Divya"}).raise_for_status()
+        c.post("/auth/logout").raise_for_status()
+        login()
+        assert c.get("/auth/me").json()["name"] == "Divya"
         assert c.get("/sessions/" + first).is_success
         c.post("/auth/logout").raise_for_status()
         assert c.get("/sessions").status_code == 401
         c.post("/auth/login", json=account).raise_for_status()
+        assert c.get("/auth/me").json()["name"] == "Mira Rao"
         assert c.get("/sessions/" + password_session).is_success
