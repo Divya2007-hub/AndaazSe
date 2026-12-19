@@ -35,6 +35,7 @@ import {
   recipeLocale,
   printAmount,
 } from "../components/foodCatalog";
+import { PhotoPicker } from "../components/VisualEditor";
 import { sections, Export } from "../components/Export";
 import { Start } from "../components/Layout";
 import { api } from "../services/api";
@@ -89,32 +90,35 @@ function art(title: string) {
     style: { "--paper": paper, "--pop": pop, "--type": ink } as CSSProperties,
   };
 }
-function Jacket() {
+function Jacket({ hindi = false }: { hindi?: boolean }) {
   return (
     <div className="jacket">
       <div className="mast">ANDAAZ SE.</div>
       <div className="issue">
-        VOL. 01 <span>THE FAMILY ISSUE</span> ₹ 0
+        {hindi ? "अंक" : "VOL."} 01{" "}
+        <span>{hindi ? "परिवार विशेष" : "THE FAMILY ISSUE"}</span> ₹ 0
       </div>
       <div className="slogan">
-        NO MEASUREMENTS.
+        {hindi ? "बिना नाप के" : "NO MEASUREMENTS."}
         <br />
-        JUST VIBES.
+        {hindi ? "अंदाज़ से।" : "JUST VIBES."}
       </div>
       <img className="plate" src="/chaat.webp" alt="Samosa chaat" />
       <img className="pepper" src="/chilli.webp" alt="" />
       <b className="burst">
         100%
         <br />
-        DESI
+        {hindi ? "देसी" : "DESI"}
         <br />
-        ENERGY
+        {hindi ? "जोश" : "ENERGY"}
       </b>
-      <div className="scribble">Dadi knew it first.</div>
+      <div className="scribble">
+        {hindi ? "दादी को पहले से पता था।" : "Dadi knew it first."}
+      </div>
       <div className="bottomline">
-        Old-school recipes.
+        {hindi ? "पुराने व्यंजन।" : "Old-school recipes."}
         <br />
-        New-school energy.
+        {hindi ? "नया अंदाज़।" : "New-school energy."}
       </div>
       <i className="barcode" />
     </div>
@@ -316,7 +320,12 @@ function paginate(
     for (const n of extras) {
       const extra = items[n];
       paragraph(
-        "+ Extra " + t(extra.ingredient) + " · " + t(label(extra, locale)),
+        "+ " +
+          t("Extra") +
+          " " +
+          t(extra.ingredient) +
+          " · " +
+          t(label(extra, locale)),
       );
     }
     if (
@@ -475,52 +484,6 @@ function ResolvedArt({
     </FoodImage>
   );
 }
-function PhotoControl({
-  r,
-  update,
-}: {
-  r: Recipe;
-  update: (r: Recipe) => void;
-}) {
-  const [status, set] = useState("");
-  async function save(file?: File) {
-    set("Saving…");
-    try {
-      const response = await fetch(
-        "/api/recipes/" + r.session_id + "/photos/cover",
-        { method: file ? "PUT" : "DELETE", body: file },
-      );
-      if (!response.ok) throw Error();
-      update({ ...r, photos: await response.json() });
-      set("");
-    } catch {
-      set("Could not save photo. Use an image under 8 MB.");
-    }
-  }
-  return (
-    <>
-      <label>
-        {r.photos?.cover ? "Replace" : "Add"} photo{" "}
-        <input
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          disabled={status === "Saving…"}
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) save(f);
-            e.target.value = "";
-          }}
-        />
-      </label>
-      {r.photos?.cover && (
-        <button disabled={status === "Saving…"} onClick={() => save()}>
-          Remove photo
-        </button>
-      )}
-      <span role="status">{status}</span>
-    </>
-  );
-}
 function size() {
   const small = window.innerWidth < 800;
   const w = Math.floor(
@@ -539,7 +502,80 @@ type Engine = {
   turnToPage: (n: number) => void;
   destroy: () => void;
 };
-export function Reader({
+function useBookLanguage(data?: Recipe[], book?: Design | null) {
+  const [translation, setTranslation] = useState<{
+    t: Translate;
+    language: string;
+  }>();
+  const [message, status] = useState("");
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+  function cancelTranslation() {
+    request.current?.abort();
+    status("");
+  }
+
+  const print = translation;
+  async function language(value: string) {
+    if (!data) return;
+    status("");
+    if (!value) {
+      setTranslation(undefined);
+      return;
+    }
+    const controller = new AbortController();
+    request.current = controller;
+    status("Translating…");
+    try {
+      const t = await translateBook(
+        data,
+        value,
+        controller.signal,
+        book?.title,
+      );
+      if (controller.signal.aborted) return;
+      setTranslation({ t, language: value });
+      status("");
+    } catch {
+      if (controller.signal.aborted) return;
+      status(
+        "Translation failed. Try desktop Chrome with language packs enabled. Original amounts preserved.",
+      );
+    }
+  }
+
+  return { print, language, message, cancelTranslation };
+}
+type ReaderProps = {
+  data: Recipe[];
+  book?: Design | null;
+  publicView?: boolean;
+  onRead?: (id: string) => void;
+  destination: string;
+  t: Translate;
+  close: () => void;
+  update: (r: Recipe) => void;
+  control?: ReturnType<typeof useBookLanguage>;
+};
+export function Reader(props: ReaderProps) {
+  const local = useBookLanguage(props.data, props.book);
+  const control = props.control ?? local;
+  const pageRef = useRef(props.destination);
+  const lang = control.print?.language ?? "";
+  return (
+    <BookPages
+      {...props}
+      key={lang}
+      t={control.print?.t ?? original}
+      destination={pageRef.current}
+      remember={(id) => (pageRef.current = id)}
+      control={control}
+    />
+  );
+}
+function BookPages({
+  remember,
+  control,
   book,
   publicView = false,
   onRead,
@@ -549,6 +585,8 @@ export function Reader({
   close,
   update,
 }: {
+  remember: (id: string) => void;
+  control: ReturnType<typeof useBookLanguage>;
   data: Recipe[];
   book?: Design | null;
   publicView?: boolean;
@@ -558,6 +596,7 @@ export function Reader({
   close: () => void;
   update: (r: Recipe) => void;
 }) {
+  const hindi = control.print?.language === "hi";
   const [{ w, h, small }, resize] = useState(size);
   const reduced = useReducedMotion();
   const [page, turn] = useState(0),
@@ -580,7 +619,10 @@ export function Reader({
   const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
   const bookmark = useRef(destination);
   useEffect(() => {
-    if (page && goal === null) bookmark.current = r?.session_id ?? "";
+    if (page && goal === null) {
+      bookmark.current = r?.session_id ?? "";
+      remember(bookmark.current);
+    }
   }, [page, r, goal]);
   useEffect(() => {
     document.fonts.ready.then(() => loaded(true));
@@ -665,7 +707,11 @@ export function Reader({
   const leaves = useMemo(() => {
     const out = [
       <div key="cover" data-density="hard">
-        {book ? <BookCover book={book} /> : <Jacket />}
+        {book ? (
+          <BookCover book={{ ...book, title: t(book.title) }} hindi={hindi} />
+        ) : (
+          <Jacket hindi={hindi} />
+        )}
       </div>,
     ];
     contents.forEach((group, i) =>
@@ -673,9 +719,14 @@ export function Reader({
         group.length ? (
           <div key={"toc" + i} className="zText zToc">
             <small>
-              {book?.title || "FAMILY COOKBOOK"} <b>{i + 1}</b>
+              {book
+                ? t(book.title)
+                : hindi
+                  ? "परिवार की रसोई"
+                  : "FAMILY COOKBOOK"}{" "}
+              <b>{i + 1}</b>
             </small>
-            <h3>Contents</h3>
+            <h3>{hindi ? "विषय सूची" : "Contents"}</h3>
             {group.map((recipe) => (
               <button
                 key={recipe.session_id}
@@ -705,7 +756,8 @@ export function Reader({
         <div key={r.session_id}>
           <div style={style} className={"zFeature variant" + variant}>
             <small>
-              VOL. 01　✳　{t(r.cuisine || r.category)}　/　{start}
+              {hindi ? "अंक" : "VOL."} 01　✳　{t(r.cuisine || r.category)}　/　
+              {start}
             </small>
             <div className="zDish">
               <Art r={r} />
@@ -784,19 +836,39 @@ export function Reader({
     >
       <div className="zRail">
         <button onClick={() => shut(true)}>
-          <X size={19} /> Close issue
+          <X size={19} /> {hindi ? "बंद करें" : "Close issue"}
         </button>
         <button
           className="contents"
           disabled={closing || !page}
           onClick={() => go("")}
         >
-          Contents
+          {hindi ? "विषय सूची" : "Contents"}
         </button>
+        <select
+          aria-label="Book language"
+          value={control.print?.language ?? ""}
+          disabled={control.message === "Translating…"}
+          onChange={(e) => control.language(e.target.value)}
+        >
+          <option value="">Original</option>
+          <option value="en">English</option>
+          <option value="hi">हिन्दी</option>
+        </select>
+        {control.message && (
+          <small role="status">
+            {control.message}
+            {control.message === "Translating…" && (
+              <button onClick={control.cancelTranslation}>Cancel</button>
+            )}
+          </small>
+        )}
         <span aria-live="polite">
           {page && !closing
             ? page + " / " + (last + step - 1)
-            : "Family Cookbook"}
+            : hindi
+              ? "परिवार की रसोई"
+              : "Family Cookbook"}
         </span>
         <button
           disabled={closing || !page}
@@ -913,7 +985,11 @@ export function Reader({
           <Link to={"/recipe/" + r.session_id}>Review recipe</Link>
           <EditRecipe r={r} />
           <Export compact r={r} />
-          <PhotoControl r={r} update={update} />
+          <PhotoPicker
+            slot="cover"
+            r={r}
+            update={(photos) => update({ ...r, photos })}
+          />
         </div>
       )}
     </div>
@@ -924,6 +1000,7 @@ async function translateBook(
   data: Recipe[],
   targetLanguage: string,
   signal: AbortSignal,
+  title?: string,
 ): Promise<Translate> {
   type Model = {
     translate: (text: string) => Promise<string>;
@@ -940,15 +1017,17 @@ async function translateBook(
       };
     }
   ).Translator;
-  if (!api) throw Error();
-  const model = await api.create({
-    sourceLanguage: targetLanguage === "hi" ? "en" : "hi",
-    targetLanguage,
-    signal,
-  });
+  const model = await api
+    ?.create({
+      sourceLanguage: targetLanguage === "hi" ? "en" : "hi",
+      targetLanguage,
+      signal,
+    })
+    .catch(() => undefined);
   const dictionary = new Map<string, string>();
   try {
-    const strings = new Set<string>(["Ingredients", "Kitchen notes"]);
+    const strings = new Set<string>(["Ingredients", "Kitchen notes", "Extra"]);
+    if (title) strings.add(title);
     for (const r of data) {
       strings.add(r.category);
       if (r.cuisine) strings.add(r.cuisine);
@@ -962,6 +1041,39 @@ async function translateBook(
         if (item.note) strings.add(item.note);
       }
     }
+    if (!model || [...strings].some((line) => /[\u0a80-\u0aff]/.test(line))) {
+      if (
+        !confirm(
+          "On-device translation is unavailable. If signed in, send the printed cookbook text to Google Gemini for translation?",
+        )
+      )
+        throw Error();
+      const lines = [...strings].filter((line) => line?.trim());
+      while (lines.length) {
+        const batch: string[] = [];
+        let length = 0;
+        while (
+          lines.length &&
+          batch.length < 80 &&
+          length + lines[0].length <= 12000
+        ) {
+          const next = lines.shift()!;
+          batch.push(next);
+          length += next.length;
+        }
+        if (!batch.length) throw Error();
+        const response = await fetch("/api/recipes/translate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ language: targetLanguage, lines: batch }),
+          signal,
+        });
+        if (!response.ok) throw Error();
+        const result: string[] = await response.json();
+        batch.forEach((line, index) => dictionary.set(line, result[index]));
+      }
+      return (line) => dictionary.get(line) ?? line;
+    }
     for (const line of strings) {
       signal.throwIfAborted();
       if (!(targetLanguage === "hi" ? /[a-z]/i : /[\u0900-\u097f]/).test(line))
@@ -974,7 +1086,7 @@ async function translateBook(
     }
     return (line) => dictionary.get(line) ?? line;
   } finally {
-    model.destroy();
+    model?.destroy();
   }
 }
 export default function Magazine({
@@ -995,41 +1107,11 @@ export default function Magazine({
     [pending, pick] = useState(""),
     [focus, setFocus] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const [translation, setTranslation] = useState<{
-    t: Translate;
-    language: string;
-  }>();
-  const [message, status] = useState("");
-  const request = useRef<AbortController | null>(null);
-  useEffect(() => () => request.current?.abort(), []);
-  function cancelTranslation() {
-    request.current?.abort();
-    status("");
-  }
   const { book, set, loading } = useBook();
-  const print = translation;
-  async function language(value: string) {
-    if (!data) return;
-    status("");
-    if (!value) {
-      setTranslation(undefined);
-      return;
-    }
-    const controller = new AbortController();
-    request.current = controller;
-    status("Translating…");
-    try {
-      const t = await translateBook(data, value, controller.signal);
-      if (controller.signal.aborted) return;
-      setTranslation({ t, language: value });
-      status("");
-    } catch {
-      if (controller.signal.aborted) return;
-      status(
-        "Translation unavailable or measurements changed. Keeping the previous language.",
-      );
-    }
-  }
+  const { print, language, message, cancelTranslation } = useBookLanguage(
+    data,
+    book,
+  );
   const reduced = useReducedMotion();
   useEffect(() => {
     if (!pending || message === "Translating…") return;
@@ -1057,6 +1139,7 @@ export default function Magazine({
           book={book}
           data={data}
           destination={selected}
+          control={{ print, language, message, cancelTranslation }}
           t={print?.t ?? original}
           update={update}
           close={() => {
@@ -1123,7 +1206,7 @@ export default function Magazine({
                     onClick={() => pick(r.session_id)}
                   >
                     <Thumb r={r} />
-                    {r.title}
+                    {print ? print.t(r.title) : r.title}
                     <ArrowRight />
                   </button>
                 ))}
@@ -1151,14 +1234,33 @@ export default function Magazine({
               }}
               onPointerLeave={(e) => (e.currentTarget.style.transform = "")}
             >
-              {book ? <BookCover eager book={book} /> : <Jacket />}
+              {book ? (
+                <BookCover
+                  eager
+                  book={{
+                    ...book,
+                    title: print ? print.t(book.title) : book.title,
+                  }}
+                  hindi={print?.language === "hi"}
+                />
+              ) : (
+                <Jacket hindi={print?.language === "hi"} />
+              )}
             </button>
             <div className="zIndex">
               <div className="zKicker">
-                {book?.title || "FAMILY COOKBOOK"}　/　VOL. 01
+                {book
+                  ? print
+                    ? print.t(book.title)
+                    : book.title
+                  : print?.language === "hi"
+                    ? "परिवार की रसोई"
+                    : "FAMILY COOKBOOK"}{" "}
+                / {print?.language === "hi" ? "अंक" : "VOL."} 01
               </div>
               <h2>
-                Contents<span>✳</span>
+                {print?.language === "hi" ? "विषय सूची" : "Contents"}
+                <span>✳</span>
               </h2>
               <div className="zFilters">
                 <select
@@ -1182,14 +1284,18 @@ export default function Magazine({
                   value={category}
                   onChange={(e) => filter(e.target.value)}
                 >
-                  <option value="">All categories</option>
+                  <option value="">
+                    {print?.language === "hi" ? "सभी श्रेणियाँ" : "All categories"}
+                  </option>
                   {[...new Set(data?.map((r) => r.category))].map((c) => (
-                    <option key={c}>{c}</option>
+                    <option key={c} value={c}>
+                      {print ? print.t(c) : c}
+                    </option>
                   ))}
                 </select>
                 <button aria-pressed={fav} onClick={() => toggle(!fav)}>
                   <Heart size={16} fill={fav ? "currentColor" : "none"} />{" "}
-                  Favorites
+                  {print?.language === "hi" ? "पसंदीदा" : "Favorites"}
                 </button>
               </div>
               {!data && !error && "Loading cookbook…"}
@@ -1219,7 +1325,7 @@ export default function Magazine({
                   >
                     <small>{String(i + 1).padStart(2, "0")}</small>
                     <Thumb r={r} />
-                    <strong>{r.title}</strong>
+                    <strong>{print ? print.t(r.title) : r.title}</strong>
                     <ArrowRight size={19} />
                   </button>
                   <button

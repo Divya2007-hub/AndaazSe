@@ -80,12 +80,11 @@ function Session({ id, review }: { id: string; review: boolean }) {
   const [photos, setPhotos] = useState<Record<string, string>>({});
   useEffect(() => {
     let live = true;
-    if (review)
-      api<Record<string, string>>("/recipes/" + id + "/photos")
-        .then((data) => {
-          if (live) setPhotos(data);
-        })
-        .catch(() => {});
+    api<Record<string, string>>("/recipes/" + id + "/photos")
+      .then((data) => {
+        if (live) setPhotos(data);
+      })
+      .catch(() => {});
     return () => {
       live = false;
     };
@@ -184,10 +183,39 @@ function Session({ id, review }: { id: string; review: boolean }) {
       />
     );
   };
+  const pendingAmounts =
+    projected.estimation.batch?.items.flatMap((item, index) =>
+      item.estimated && item.quantity && item.unit && !item.upper
+        ? [{ item, index }]
+        : [],
+    ) ?? [];
+  const missingGinger =
+    projected.estimation.batch?.items.findIndex(
+      (i) =>
+        !i.quantity &&
+        /^(ginger|adrak|अदरक|આદુ)$/i.test(i.ingredient.trim()) &&
+        (!i.role || i.role === "required"),
+    ) ?? -1;
+  const tea = /\b(chai|tea)\b|चाय|ચા/i.test(
+    meta.title +
+      " " +
+      projected.estimation.batch?.items.map((i) => i.ingredient).join(" "),
+  );
+  const ginger =
+    tea && missingGinger >= 0
+      ? projected.estimation.batch?.items[missingGinger]
+      : undefined;
+  const gingerGrams = String(
+    Math.max(1, Math.round(2 * Number(meta.servings || 1))),
+  );
   const save = () =>
     run(async () => {
       if (!meta.title.trim()) {
         openDetails(true);
+        return;
+      }
+      if (ginger || pendingAmounts.length) {
+        document.getElementById("confirmAmounts")?.focus();
         return;
       }
       const final = s.complete
@@ -252,6 +280,18 @@ function Session({ id, review }: { id: string; review: boolean }) {
           finish={finish}
           drain={drain}
         />
+      )}
+      {!review && (
+        <div className="paper draftPhoto">
+          {photos.cover && (
+            <img
+              alt="Draft dish"
+              width={120}
+              src={"/api/recipes/" + id + "/photos/cover?v=" + photos.cover}
+            />
+          )}
+          <PhotoPicker r={projected} slot="cover" update={setPhotos} />
+        </div>
       )}
       {details && (
         <Dialog title="Edit Recipe" close={() => openDetails(false)}>
@@ -348,6 +388,70 @@ function Session({ id, review }: { id: string; review: boolean }) {
                   photo. Save Recipe to keep edits. Photos save immediately.
                 </p>
               </>
+            )}
+            {review && (ginger || pendingAmounts.length > 0) && (
+              <section tabIndex={-1} id="confirmAmounts">
+                <h3>Confirm before saving</h3>
+                <p>Accept these suggestions or adjust each ingredient below.</p>
+                {ginger && (
+                  <div className="line">
+                    <span>
+                      {ginger.ingredient} · {gingerGrams} g{" "}
+                      <small>
+                        Suggested · 2 g per serving of tea
+                        {!meta.servings && " (assuming one serving)"}
+                      </small>
+                    </span>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() =>
+                        changeDraft({
+                          changes: {
+                            ...draft.changes,
+                            [missingGinger]: {
+                              original:
+                                s.estimation.batch!.items[missingGinger]
+                                  .ingredient,
+                              ingredient: ginger.ingredient,
+                              quantity: gingerGrams,
+                              unit: "g",
+                              decision: "edited",
+                            },
+                          },
+                        })
+                      }
+                    >
+                      Use {gingerGrams} g
+                    </button>
+                  </div>
+                )}
+                {pendingAmounts.map(({ item, index }) => (
+                  <div className="line" key={index}>
+                    {item.ingredient} · {item.quantity} {item.unit}
+                    <button
+                      className="btn"
+                      type="button"
+                      onClick={() =>
+                        changeDraft({
+                          changes: {
+                            ...draft.changes,
+                            [index]: {
+                              original: item.ingredient,
+                              ingredient: item.ingredient,
+                              quantity: item.quantity,
+                              unit: item.unit,
+                              decision: "accepted",
+                            },
+                          },
+                        })
+                      }
+                    >
+                      Confirm
+                    </button>
+                  </div>
+                ))}
+              </section>
             )}
             <Ingredients
               visual={review ? node : undefined}

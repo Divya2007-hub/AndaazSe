@@ -158,7 +158,11 @@ export function PhotoPicker({
           Remove photo
         </button>
       )}
-      <small role="status">{busy ? "Saving photo…" : msg}</small>
+      <small>
+        Food only · Up to 8 MB. Compressed to {slot === "cover" ? "200" : "32"}{" "}
+        KB or less and screened by Google Gemini before storage.
+      </small>
+      <small role="status">{busy ? "Checking photo…" : msg}</small>
     </div>
   );
 }

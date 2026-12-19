@@ -310,3 +310,36 @@
   max-width: min(29vw, 240px);
   overflow-wrap: anywhere;
 }
+
+#confirmAmounts,
+.draftPhoto {
+  border: 1px solid #c5caa9;
+  border-radius: 18px;
+  background: #f7f6ec;
+  padding: 18px;
+  margin: 18px 0;
+}
+#confirmAmounts .line,
+.draftPhoto,
+.photoPicker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#confirmAmounts .line {
+  justify-content: space-between;
+}
+#confirmAmounts .btn {
+  font-size: 14px;
+  min-height: 38px;
+  padding: 8px 15px;
+}
+.draftPhoto img {
+  border-radius: 12px;
+}
+.photoPicker small {
+  font-size: 12px;
+  line-height: 1.45;
+  max-width: 42ch;
+}

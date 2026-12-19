@@ -96,6 +96,7 @@ def test_metadata():
 
 
 def test_private_images_and_deletion(tmp_path, monkeypatch):
+    monkeypatch.setattr("backend.app.api.cookbook.food_photo_allowed", lambda data: True)
     monkeypatch.setenv("ANDAAZ_PROVIDER", "local")
     app = create_app(tmp_path / "test.db")
     with TestClient(app) as a, TestClient(app) as b:

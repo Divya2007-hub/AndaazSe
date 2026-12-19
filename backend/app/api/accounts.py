@@ -238,6 +238,8 @@ def gateway(path, factory):
             if not user:
                 return await deny(401)
             uid = user[0]
+            if (path == "/recipes/translate" or (scope.get("method") == "PUT" and "/photos/" in path)) and exceeded(("media", uid), 20):
+                return await deny(429)
             if exceeded(("account", uid), 300):
                 return await deny(429)
             if uid not in workspaces:

@@ -42,14 +42,16 @@ const blank: Settings = {
 export function BookCover({
   book,
   eager = false,
+  hindi = false,
 }: {
   book: Design;
   eager?: boolean;
+  hindi?: boolean;
 }) {
   return (
     <span className={"libCover " + book.color + " edition-" + book.cover}>
       <span className="libImprint">
-        ANDAAZ SE <span>✳</span> COOKBOOKS
+        ANDAAZ SE <span>✳</span> {hindi ? "रसोई" : "COOKBOOKS"}
       </span>
       <strong
         style={{

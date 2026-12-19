@@ -44,7 +44,8 @@ def test_exact_commons_filename_only(monkeypatch):
     assert not food_images.lookup(None, "apple cloud", True)
 
 
-def test_private_magazine_and_cover_lifecycle(tmp_path):
+def test_private_magazine_and_cover_lifecycle(tmp_path, monkeypatch):
+    monkeypatch.setattr("backend.app.api.cookbook.food_photo_allowed", lambda data: True)
     from io import BytesIO
     from uuid import uuid4
 
@@ -76,6 +77,15 @@ def test_private_magazine_and_cover_lifecycle(tmp_path):
             response = client.put(photo, content=stream.getvalue()).raise_for_status()
             versions.add(response.json()["cover"])
         assert len(versions) == 2 and client.get(photo).is_success
+        previous = client.get(photo).content
+        assert len(previous) <= 200_000
+        monkeypatch.setattr("backend.app.api.cookbook.food_photo_allowed", lambda data: False)
+        assert client.put(photo, content=stream.getvalue()).status_code == 422
+        def unavailable(data):
+            raise TimeoutError()
+        monkeypatch.setattr("backend.app.api.cookbook.food_photo_allowed", unavailable)
+        assert client.put(photo, content=stream.getvalue()).status_code == 503
+        assert client.get(photo).content == previous
         client.post("/auth/logout").raise_for_status()
         assert client.get("/recipes").status_code == 401
         client.post("/auth/register", json=dict(
@@ -89,3 +99,34 @@ def test_private_magazine_and_cover_lifecycle(tmp_path):
         assert client.get(photo).status_code == 404
         client.delete(path).raise_for_status()
         assert client.get("/recipes").json() == []
+
+
+def test_translation_and_food_gate(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+    from fastapi.testclient import TestClient
+    from backend.app.api.main import create_app
+    from backend.app.api.cookbook import food_photo_allowed
+    from backend.app.integrations import gemini
+
+    monkeypatch.setattr(gemini, "credentials", lambda: {})
+    monkeypatch.setattr(gemini, "available", lambda args: ["gemini-2.5-flash"])
+    monkeypatch.setenv("ANDAAZ_MODEL", "auto")
+    fake = MagicMock()
+    monkeypatch.setattr(gemini.genai, "Client", fake)
+    generate = fake.return_value.__enter__.return_value.models.generate_content
+    generate.return_value = SimpleNamespace(text="FOOD")
+    assert food_photo_allowed(b"mock")
+    for reply in ("BLOCK", None, "FOOD or BLOCK"):
+        generate.return_value = SimpleNamespace(text=reply)
+        assert not food_photo_allowed(b"mock")
+
+    origin = "http://127.0.0.1:5173"
+    with TestClient(create_app(tmp_path / "translation.sqlite"), base_url=origin, headers={"Origin": origin}) as client:
+        request = dict(language="en", lines=["4 ग्राम अदरक"])
+        assert client.post("/recipes/translate", json=request).status_code == 401
+        client.post("/auth/register", json=dict(name="cook123", password="cook-test-password-123")).raise_for_status()
+        generate.return_value = SimpleNamespace(text='["4 g ginger"]')
+        assert client.post("/recipes/translate", json=request).json() == ["4 g ginger"]
+        generate.return_value = SimpleNamespace(text='["40 g ginger"]')
+        assert client.post("/recipes/translate", json=request).status_code == 503

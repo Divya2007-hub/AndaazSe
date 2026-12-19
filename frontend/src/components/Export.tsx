@@ -215,15 +215,6 @@ async function pdf(r: Recipe) {
             recipeLocale(r),
             true,
           ) || printAmount(item, recipeLocale(r)),
-          item.estimated
-            ? "AI suggestion"
-            : !item.quantity
-              ? ""
-              : item.decision
-                ? "User confirmed"
-                : item.spoken_quantity
-                  ? "Spoken"
-                  : "Confirmed",
         ];
         function wrap(value: string, width: number) {
           const rows: string[] = [];
@@ -238,7 +229,7 @@ async function pdf(r: Recipe) {
           if (current) rows.push(current);
           return rows;
         }
-        const widths = [370, 240, 355];
+        const widths = [490, 490];
         const cells = cols.map((text, n) => wrap(text, widths[n]));
         const note = wrap(
           item.quantity &&
@@ -258,9 +249,9 @@ async function pdf(r: Recipe) {
         }
         c.font = font;
         cells.forEach((cell, n) => {
-          c.fillStyle = n === 2 ? "#596442" : "#362820";
+          c.fillStyle = n === 1 ? "#596442" : "#362820";
           cell.forEach((text, k) =>
-            draw(text, [110, 505, 770][n], y + k * 46, widths[n]),
+            draw(text, [110, 630][n], y + k * 46, widths[n]),
           );
         });
         y += height;
@@ -322,6 +313,22 @@ export function Export({ r, compact }: { r: Recipe; compact?: boolean }) {
   const [message, set] = useState("");
   async function run(kind: string) {
     try {
+      if (
+        (kind === "Download PDF" ||
+          kind === "Save private PDF and recipe to S3") &&
+        r.estimation.batch?.items.some(
+          (i) =>
+            i.estimated ||
+            (!i.quantity &&
+              (!i.role || i.role === "required") &&
+              printAmount(i) === "Amount unspecified"),
+        )
+      ) {
+        set(
+          "Open Edit Recipe to confirm suggested amounts and fill missing measurements before downloading.",
+        );
+        return;
+      }
       const text = sections(r)
         .map((s) => s.join("\n"))
         .join("\n\n");

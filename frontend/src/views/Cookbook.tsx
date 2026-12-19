@@ -87,6 +87,7 @@ export function Cookbook() {
     </Suspense>
   );
 }
+import { PhotoPicker } from "../components/VisualEditor";
 import { Breakdown } from "../components/Quantities";
 import { Export } from "../components/Export";
 export function EditRecipe({ r }: { r: Recipe }) {
@@ -135,7 +136,7 @@ export function EditRecipe({ r }: { r: Recipe }) {
 }
 export function Viewer() {
   const { id } = useParams(),
-    { data: r, error } = useLoad<Recipe>("/recipes/" + id);
+    { data: r, error, set } = useLoad<Recipe>("/recipes/" + id);
   if (!r)
     return <section className="wrap">{error || "Opening recipe…"}</section>;
   return (
@@ -145,6 +146,11 @@ export function Viewer() {
         <EditRecipe r={r} />
       </div>
       <Heading r={r}>
+        <PhotoPicker
+          r={r}
+          slot="cover"
+          update={(photos) => set({ ...r, photos })}
+        />
         <Export r={r} />
       </Heading>
       <article className="paper recipeBody">
