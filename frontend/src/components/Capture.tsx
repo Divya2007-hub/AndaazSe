@@ -131,23 +131,35 @@ export default function Capture({
       (reason) => {
         if (!mounted.current) return;
         failed.current = true;
-        const message =
+        const messages: Record<string, string> = {
+          RecordingLimit:
+            "The shared monthly transcription allowance cannot cover another session. Try again next month.",
+          SessionLimit:
+            "This recipe has reached its audio or connection limit. Review your saved words.",
+          SessionInvalid:
+            "This session is no longer active. Check your sign-in.",
+          StreamBusy:
+            "The previous stream is still closing. Pause and resume in a moment.",
+          LimitExceededException:
+            "Amazon Transcribe is at capacity. Try again later.",
+          BadRequestException:
+            "Amazon Transcribe rejected this audio or language setting.",
+          InvalidAudio: "The audio format or sending speed was rejected.",
+          network:
+            "The speech connection could not recover. Check your network, then pause and resume.",
+          registration:
+            "Could not register the recording. Check your connection.",
+          capture: "Could not process microphone audio for live speech.",
+          timeout:
+            "The last words did not arrive in time. Check your transcript for gaps.",
+        };
+        fail(
           mode === "browser"
             ? "Browser speech recognition was interrupted. Check browser permissions and your connection."
-            : /credential|expired|invalidclienttoken|unrecognizedclient|accessdenied|loginrefresh/i.test(
-                  reason,
-                )
-              ? "Cloud speech is unavailable. The app owner needs to sign in to AWS again or check access."
-              : /capture/i.test(reason)
-                ? "We couldn’t process microphone audio for live speech."
-                : /timeout/i.test(reason)
-                  ? "The last words didn’t arrive in time. Check your transcript for gaps."
-                  : "Live transcription lost its connection. Check your network and try again.";
-        fail(
-          message +
-            (mode === "amazon"
-              ? " For a new recording, you can choose Use browser speech under Recording options & privacy."
-              : ""),
+            : (messages[reason] ??
+                (/credential|expired|token|accessdenied|signature/i.test(reason)
+                  ? "AWS speech access failed. The app owner needs to check the server's AWS permissions."
+                  : "The transcription service was interrupted. Check your saved words, then pause and resume.")),
         );
       },
     );
@@ -484,11 +496,15 @@ export default function Capture({
               ? "Paused. Your timer and audio are on hold."
               : failed.current
                 ? "Live transcription stopped. End Recording when you’re ready."
-                : quiet
-                  ? "Still listening. Continue whenever you’re ready."
-                  : status === "Connecting"
-                    ? "Connecting to the speech service…"
-                    : "Listening to your recipe… Pause whenever you like."}
+                : status === "Reconnecting"
+                  ? "Reconnecting to speech… Your recording continues."
+                  : status === "Recovered"
+                    ? "Listening again. Check the last few words for gaps."
+                    : quiet
+                      ? "Still listening. Continue whenever you’re ready."
+                      : status === "Connecting"
+                        ? "Connecting to the speech service…"
+                        : "Listening to your recipe… Pause whenever you like."}
           </p>
         )}
         <fieldset hidden={active || !!rec.current}>

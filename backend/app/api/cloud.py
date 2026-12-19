@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 import time
 from uuid import UUID
@@ -7,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Response, WebSocket, WebSocketDisc
 
 from ..integrations.cloud import OptIn, reason
 from ..integrations.stream import stream
-from ..integrations.recording_budget import recording_budget
+from ..integrations.recording_budget import recording_budget, RecordingLimit
 
 
 def cloud_routes(cloud, read):
@@ -72,12 +73,17 @@ def cloud_routes(cloud, read):
                 return row and row[0] == "active"
 
         if (
-            sid in cloud.active
-            or language not in ("en-IN", "hi-IN", "gu-IN", "multi")
+            language not in ("en-IN", "hi-IN", "gu-IN", "multi")
             or not enabled()
             or read(sid)["complete"]
         ):
             await ws.close(code=1008)
+            return
+        # A broken connection can still be draining its final AWS results.
+        if sid in cloud.active:
+            await ws.accept()
+            await ws.send_json({"type": "error", "code": "StreamBusy"})
+            await ws.close()
             return
         cloud.active.add(sid)
         try:
@@ -94,6 +100,9 @@ def cloud_routes(cloud, read):
                 msg = await asyncio.wait_for(ws.receive(), 8)
                 if msg.get("text") == "finish" or msg["type"] == "websocket.disconnect":
                     return
+                if msg.get("text") == "ping":
+                    await ws.send_json({"type": "pong"})
+                    continue
                 data = msg.get("bytes", b"")
                 if not enabled():
                     return
@@ -106,9 +115,12 @@ def cloud_routes(cloud, read):
                     raise ValueError("Excess audio")
                 yield data
 
+        log = logging.getLogger("uvicorn.error")
+
         async def send(event):
             kind = event["type"]
             if kind == "error":
+                log.warning("Transcribe AWS error: %s", event["code"])
                 cloud.flag(sid, "Transcribe", "Unavailable · " + event["code"])
             elif kind == "connected":
                 cloud.flag(sid, "Transcribe", "Connected")
@@ -124,9 +136,19 @@ def cloud_routes(cloud, read):
         except WebSocketDisconnect:
             cloud.flag(sid, "Transcribe", "Disconnected")
         except Exception as exc:
+            code = type(exc).__name__
+            if isinstance(exc, RecordingLimit):
+                code = "RecordingLimit"
+            elif str(exc) in ("Session limit reached", "Recording limit reached"):
+                code = "SessionLimit"
+            elif isinstance(exc, ValueError):
+                code = "InvalidAudio"
+            elif isinstance(exc, TimeoutError):
+                code = "StreamTimeout"
+            log.warning("Transcribe transport stopped: %s", code)
             cloud.flag(sid, "Transcribe", reason(exc))
             try:
-                await ws.send_json({"type": "error", "code": type(exc).__name__})
+                await ws.send_json({"type": "error", "code": code})
             except (RuntimeError, WebSocketDisconnect):
                 pass
         finally:

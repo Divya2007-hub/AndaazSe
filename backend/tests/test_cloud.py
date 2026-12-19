@@ -170,3 +170,36 @@ def test_refuse_non_audio(ctx):
     assert cloud.object_key(sid, rid)
     c.delete(url + "/recordings/" + rid).raise_for_status()
     assert not cloud.object_key(sid, rid)
+
+
+def test_audio_reconnect_limits(ctx, monkeypatch):
+    c, cloud, _, sid, url = ctx
+    rid = str(uuid4())
+    c.put(url + "/recordings/" + rid, json={"consent": True, "status": "active"})
+    c.put(url + "/cloud", json={"audio": True})
+    path = url + "/audio/" + rid + "?language=en-IN"
+    headers = {"origin": "http://127.0.0.1:5173"}
+
+    async def transport(lang, chunks, emit):
+        async for chunk in chunks:
+            assert len(chunk) == 3200
+        await emit(dict(type="ended"))
+
+    monkeypatch.setattr("backend.app.api.cloud.stream", transport)
+    cloud.limits["seconds"] = 0.2
+    for _ in range(2):
+        with c.websocket_connect(path, headers=headers) as ws:
+            ws.send_text("ping")
+            assert ws.receive_json()["type"] == "pong"
+            ws.send_bytes(bytes(3200))
+            ws.send_text("finish")
+            assert ws.receive_json()["type"] == "ended"
+            ws.receive()
+    with c.websocket_connect(path, headers=headers) as ws:
+        assert ws.receive_json()["code"] == "SessionLimit"
+    assert cloud.info(sid)["usage"]["audio_bytes"] == 6400
+    cloud.limits["seconds"] = 900
+    monkeypatch.setenv("ANDAAZ_ENV", "production")
+    monkeypatch.setenv("MONTHLY_STREAM_SECONDS", "0")
+    with c.websocket_connect(path, headers=headers) as ws:
+        assert ws.receive_json()["code"] == "RecordingLimit"

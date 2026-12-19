@@ -1,0 +1,15 @@
+[Unit]
+Description=Test and deploy Andaaz Se main
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+StateDirectory=andaazse-release
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 -I -u /usr/local/lib/andaazse/auto_update.py
+TimeoutStartSec=30min
+UMask=0077
+Nice=10
+PrivateTmp=true

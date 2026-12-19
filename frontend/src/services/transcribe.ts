@@ -1,20 +1,25 @@
 import type { Transcriber } from "./speech";
 export class AmazonSpeech implements Transcriber {
   supported = true;
-  private socket?: WebSocket;
-  private audio?: AudioContext;
-  private active = false;
-  private onTimeout?: () => void;
-  private attempts = 0;
-  private retry = 0;
-  private seen = new Set<string>();
+  private finish?: (discard: boolean) => Promise<void>;
+  private base: string;
+  private device: MediaStreamTrack;
+  private report: (status: string) => void;
+  private registration: Promise<unknown>;
+  private prepared?: AudioContext;
   constructor(
-    private base: string,
-    private device: MediaStreamTrack,
-    private report: (s: string) => void,
-    private registration: Promise<unknown> = Promise.resolve(),
-    private prepared?: AudioContext,
-  ) {}
+    base: string,
+    device: MediaStreamTrack,
+    report: (s: string) => void,
+    registration: Promise<unknown> = Promise.resolve(),
+    prepared?: AudioContext,
+  ) {
+    this.base = base;
+    this.device = device;
+    this.report = report;
+    this.registration = registration;
+    this.prepared = prepared;
+  }
   static async prepare() {
     const ctx = new AudioContext({ sampleRate: 16000 });
     try {
@@ -39,134 +44,196 @@ export class AmazonSpeech implements Transcriber {
     ) => void,
     error: (s: string) => void,
   ) {
-    this.active = true;
-    this.onTimeout = () => error("timeout");
-    const failed = (message: string) => {
+    // Each worklet packet represents exactly 100 ms. Never replay data already
+    // handed to a socket: a final for that packet may already be persisted.
+    const queue: ArrayBuffer[] = [],
+      seen = new Set<string>();
+    let ws: WebSocket | undefined,
+      ctx = this.prepared;
+    let closed = false,
+      stopping = false,
+      finishing = false,
+      attempts = 0,
+      sent = 0,
+      gap = false;
+    let opened = 0,
+      offset = 0,
+      lastPong = 0,
+      ping = 0,
+      retry = 0,
+      deadline = 0,
+      pump = 0,
+      watchdog = 0;
+    let resolve!: () => void;
+    const done = new Promise<void>((r) => (resolve = r));
+    const closeAudio = () => {
+      if (ctx && ctx.state !== "closed") void ctx.close().catch(() => {});
+    };
+    const end = (reason?: string) => {
+      if (closed) return;
+      closed = true;
+      clearInterval(pump);
+      clearTimeout(retry);
+      clearTimeout(deadline);
+      clearTimeout(watchdog);
+      closeAudio();
+      ws?.close();
+      queue.length = 0;
       partial("");
-      this.report("Unavailable");
-      error(message);
-      void this.stop(true).then(() => this.report("Unavailable"));
+      this.report(reason ? "Unavailable" : "Stopped");
+      if (reason) error(reason);
+      resolve();
+    };
+    const recover = (socket: WebSocket, reason: string) => {
+      if (closed || ws !== socket) return;
+      ws = undefined;
+      clearTimeout(watchdog);
+      socket.close();
+      if (finishing || attempts >= 3) {
+        end(reason);
+        return;
+      }
+      gap ||= sent > offset;
+      partial("");
+      this.report("Reconnecting");
+      retry = window.setTimeout(connect, [600, 1500, 3200][attempts++]);
+    };
+    const flush = () => {
+      if (closed || finishing || !ws || ws.readyState !== WebSocket.OPEN)
+        return;
+      const now = performance.now();
+      if (now - lastPong > 9000 || ws.bufferedAmount > 64000) {
+        recover(ws, "network");
+        return;
+      }
+      if (!stopping && now - ping > 3000) {
+        ping = now;
+        ws.send("ping");
+      }
+      // Stay inside the backend's two-second PCM burst allowance, including
+      // after a delayed handshake. Drain remaining packets on pause/end.
+      while (
+        queue.length &&
+        sent - offset + 0.1 <= (now - opened) / 1000 + 1.25
+      ) {
+        ws.send(queue.shift()!);
+        sent += 0.1;
+      }
+      if (stopping && !queue.length) {
+        finishing = true;
+        ws.send("finish");
+        clearTimeout(deadline);
+        deadline = window.setTimeout(() => end("timeout"), 13000);
+      }
     };
     const connect = () => {
-      if (!this.active) return;
-      this.report("Connecting");
-      partial("");
-      const socket = (this.socket = new WebSocket(
+      if (closed) return;
+      offset = sent;
+      const socket = (ws = new WebSocket(
         (location.protocol === "https:" ? "wss://" : "ws://") +
           location.host +
           "/api" +
           this.base +
           "?language=" +
-          language,
+          encodeURIComponent(language),
       ));
+      watchdog = window.setTimeout(() => recover(socket, "network"), 6500);
+      socket.onopen = () => {
+        if (ws !== socket || closed) return;
+        clearTimeout(watchdog);
+        opened = lastPong = ping = performance.now();
+        flush();
+      };
       socket.onmessage = (e) => {
+        if (closed || ws !== socket) return;
         const m = JSON.parse(e.data);
+        lastPong = performance.now();
         if (m.type === "error") {
-          failed(m.code);
-          return;
-        }
-        if (m.type === "connected") this.report("Connected");
-        if (
-          (m.type === "partial" || m.type === "final") &&
-          !this.seen.has(m.id)
-        ) {
-          if (m.type === "partial") {
-            partial(m.text);
-          } else {
-            this.seen.add(m.id);
+          const code = String(m.code);
+          if (
+            /^(StreamBusy|StreamTimeout|InternalFailureException|ServiceUnavailableException|TimeoutError|RuntimeError|BrokenPipeError|ConnectionResetError)$/.test(
+              code,
+            )
+          )
+            recover(socket, code);
+          else end(code);
+        } else if (m.type === "connected") {
+          this.report(gap ? "Recovered" : "Connected");
+        } else if (m.type === "ended") {
+          if (finishing) end();
+          else recover(socket, "StreamInterrupted");
+        } else if (m.id && !seen.has(m.id)) {
+          if (m.type === "partial") partial(m.text);
+          if (m.type === "final") {
+            seen.add(m.id);
             partial("");
             final(m.text, {
-              start_seconds: m.start_seconds,
-              end_seconds: m.end_seconds,
+              start_seconds:
+                m.start_seconds == null ? undefined : offset + m.start_seconds,
+              end_seconds:
+                m.end_seconds == null ? undefined : offset + m.end_seconds,
               confidence: m.confidence,
             });
           }
         }
-        if (m.type === "ended") {
-          this.report("Stream ended");
-          socket.close();
-        }
       };
       socket.onclose = (e) => {
-        if (!this.active) return;
-        if (e.code !== 1008 && this.attempts++ < 1) {
-          this.report("Reconnecting · audio gap");
-          this.retry = window.setTimeout(connect, 1000);
-        } else failed("connection closed");
+        if (ws !== socket || closed) return;
+        if (e.code === 1008) end("SessionInvalid");
+        else recover(socket, "network");
       };
     };
+    this.finish = async (discard) => {
+      if (discard) end();
+      if (!closed && !stopping) {
+        stopping = true;
+        closeAudio();
+        deadline = window.setTimeout(() => end("timeout"), 18000);
+        flush();
+      }
+      return done;
+    };
     const setup = async () => {
-      const ctx = (this.audio =
-        this.prepared ?? (await AmazonSpeech.prepare()));
+      this.report("Connecting");
+      ctx = ctx ?? (await AmazonSpeech.prepare());
+      if (closed || stopping) {
+        closeAudio();
+        end();
+        return;
+      }
       await ctx.resume();
-      if (!this.active) return;
+      if (closed || stopping) {
+        end();
+        return;
+      }
       const node = new AudioWorkletNode(ctx, "kitchen-pcm", {
         numberOfOutputs: 1,
         outputChannelCount: [1],
       });
-      const source = ctx.createMediaStreamSource(
-        new MediaStream([this.device]),
-      );
-      node.onprocessorerror = () => {
-        if (this.active) failed("capture");
-      };
-      source.connect(node);
-      node.connect(ctx.destination);
-      // Keep the first words while the authenticated WebSocket opens.
-      const queued: ArrayBuffer[] = [];
+      node.onprocessorerror = () => end("capture");
       node.port.onmessage = (e) => {
-        const ws = this.socket;
-        if (!this.active) return;
-        if (!ws || ws.readyState === WebSocket.CONNECTING) {
-          if (queued.length >= 15) {
-            failed("connection too slow");
-            return;
-          }
-          queued.push(e.data);
-        } else if (ws?.readyState === WebSocket.OPEN) {
-          while (queued.length) ws.send(queued.shift()!);
-          if (ws.bufferedAmount > 64000) {
-            failed("network too slow");
-            return;
-          }
-          ws.send(e.data);
+        if (stopping || closed) return;
+        if (queue.length >= 150) {
+          end("network");
+          return;
         }
+        queue.push(e.data);
+        flush();
       };
-      await this.registration;
+      ctx.createMediaStreamSource(new MediaStream([this.device])).connect(node);
+      node.connect(ctx.destination);
+      pump = window.setInterval(flush, 80);
+      try {
+        await this.registration;
+      } catch {
+        end("registration");
+        return;
+      }
       connect();
     };
-    void setup().catch(() => {
-      if (this.active) failed("16 kHz microphone capture unavailable");
-    });
+    void setup().catch(() => end("capture"));
   }
   async stop(discard = false) {
-    this.active = false;
-    clearTimeout(this.retry);
-    const ws = this.socket;
-    if (this.audio && this.audio.state !== "closed")
-      await this.audio.close().catch(() => {});
-    if (ws) {
-      if (!discard && ws.readyState === WebSocket.OPEN) {
-        await new Promise<void>((resolve) => {
-          const timer = setTimeout(() => {
-            this.report("Unavailable");
-            this.onTimeout?.();
-            resolve();
-          }, 12000);
-          ws.addEventListener(
-            "close",
-            () => {
-              clearTimeout(timer);
-              resolve();
-            },
-            { once: true },
-          );
-          ws.send("finish");
-        });
-      }
-      ws.onmessage = null;
-      ws.close();
-    }
-    this.report("Stopped");
+    await this.finish?.(discard);
   }
 }

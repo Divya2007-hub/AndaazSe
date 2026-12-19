@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Andaaz Se main for updates
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=3min
+AccuracySec=10s
+Unit=andaazse-update.service
+
+[Install]
+WantedBy=timers.target
