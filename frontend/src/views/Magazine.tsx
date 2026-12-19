@@ -1,3 +1,9 @@
+import {
+  BookCover,
+  Customize,
+  useBook,
+  type Design,
+} from "../components/BookCover";
 import { localDish } from "../components/foodCatalog";
 import "@fontsource/anton/latin-400.css";
 import "@fontsource/caveat/latin-700.css";
@@ -510,7 +516,10 @@ type Engine = {
   turnToPage: (n: number) => void;
   destroy: () => void;
 };
-function Reader({
+export function Reader({
+  book,
+  publicView = false,
+  onRead,
   data,
   destination,
   t,
@@ -518,6 +527,9 @@ function Reader({
   update,
 }: {
   data: Recipe[];
+  book?: Design | null;
+  publicView?: boolean;
+  onRead?: (id: string) => void;
   destination: string;
   t: Translate;
   close: () => void;
@@ -539,6 +551,9 @@ function Reader({
   const [goal, go] = useState<string | null>(destination);
   const target = goal ? (starts.get(goal) ?? 1) : 1;
   const r = entries.findLast((e) => e.start <= page)?.r;
+  useEffect(() => {
+    if (r && goal === null && !closing) onRead?.(r.session_id);
+  }, [r, goal, closing, onRead]);
   const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
   const bookmark = useRef(destination);
   useEffect(() => {
@@ -627,7 +642,7 @@ function Reader({
   const leaves = useMemo(() => {
     const out = [
       <div key="cover" data-density="hard">
-        <Jacket />
+        {book ? <BookCover book={book} /> : <Jacket />}
       </div>,
     ];
     contents.forEach((group, i) =>
@@ -635,7 +650,7 @@ function Reader({
         group.length ? (
           <div key={"toc" + i} className="zText zToc">
             <small>
-              FAMILY COOKBOOK <b>{i + 1}</b>
+              {book?.title || "FAMILY COOKBOOK"} <b>{i + 1}</b>
             </small>
             <h3>Contents</h3>
             {group.map((recipe) => (
@@ -733,7 +748,7 @@ function Reader({
         </div>,
       );
     return out;
-  }, [entries, contents, starts, small, t]);
+  }, [entries, contents, starts, small, t, book]);
   return (
     <div
       ref={root}
@@ -861,7 +876,7 @@ function Reader({
           </Flip>
         )}
       </motion.div>
-      {r && (
+      {r && !publicView && (
         <div
           key={r.session_id}
           className="zTools"
@@ -964,6 +979,7 @@ export default function Magazine({
     request.current?.abort();
     status("");
   }
+  const { book, set } = useBook();
   const print = translation;
   async function language(value: string) {
     if (!data) return;
@@ -1005,6 +1021,7 @@ export default function Magazine({
       <h1 className="sr-only">Family Cookbook</h1>
       {selected && data?.length ? (
         <Reader
+          book={book}
           data={data}
           destination={selected}
           t={print?.t ?? original}
@@ -1082,6 +1099,7 @@ export default function Magazine({
             )}
           </div>
           {error && <p role="alert">{error}</p>}
+          <Customize book={book} recipes={data ?? []} save={set} />
           <div className="zDesk">
             <button
               className="zClosed"
@@ -1100,10 +1118,12 @@ export default function Magazine({
               }}
               onPointerLeave={(e) => (e.currentTarget.style.transform = "")}
             >
-              <Jacket />
+              {book ? <BookCover book={book} /> : <Jacket />}
             </button>
             <div className="zIndex">
-              <div className="zKicker">FAMILY COOKBOOK　/　VOL. 01</div>
+              <div className="zKicker">
+                {book?.title || "FAMILY COOKBOOK"}　/　VOL. 01
+              </div>
               <h2>
                 Contents<span>✳</span>
               </h2>

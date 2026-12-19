@@ -5,13 +5,10 @@ import {
   ChefHat,
   NotebookPen,
   ArrowRight,
-  Plus,
-  RotateCcw,
 } from "lucide-react";
-import { useState } from "react";
+import { ShelfPreview, ChaiExample } from "./HomeFeatures";
 import { Start } from "../components/Layout";
 export default function Home() {
-  const [added, set] = useState(false);
   return (
     <>
       <div className="hero">
@@ -72,61 +69,8 @@ export default function Home() {
           ))}
         </div>
       </section>
-      <section className="wrap split">
-        <div>
-          <h2>Why recipes get lost</h2>
-          <p>
-            A handwritten list rarely says when the ghee begins to separate or
-            how the carrots should feel. Your voice carries those details.
-          </p>
-        </div>
-        <div>
-          <h2>A little help with measures</h2>
-          <p>
-            When you say “a little”, similar recipes can help us suggest an
-            amount. Your words stay alongside each suggestion.
-          </p>
-        </div>
-      </section>
-      <div className="band">
-        <section className="wrap split">
-          <div>
-            <div className="eyebrow">Try an example</div>
-            <h2>
-              A little more, <em>andaaz se.</em>
-            </h2>
-            <p>
-              Another handful of carrots changes the running total. The sugar
-              stays as you recorded it. A cook’s estimate has its own label, and
-              suggestions stay separate until you add them.
-            </p>
-          </div>
-          <article className="paper">
-            <h3>Gajar ka halwa</h3>
-            <ul aria-live="polite">
-              <li>
-                Carrots <b>{added ? "1,200" : "1,000"} g</b>
-              </li>
-              <li>
-                Sugar <b>180 g · Suggested</b>
-              </li>
-            </ul>
-            <button className="btn" onClick={() => set(!added)}>
-              {added ? (
-                <>
-                  <RotateCcw />
-                  Reset example
-                </>
-              ) : (
-                <>
-                  <Plus />
-                  Add 200 g carrots
-                </>
-              )}
-            </button>
-          </article>
-        </section>
-      </div>
+      <ShelfPreview />
+      <ChaiExample />
       <section className="wrap center">
         <img className="mx-auto w-20" src="/mark.svg" alt="" />
         <h2>Give your family recipes a home.</h2>

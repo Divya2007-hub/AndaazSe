@@ -45,6 +45,14 @@ On a recipe, use **Add photo**, **Replace photo** or **Remove photo** to manage 
 
 The quantity comparison uses the published catalog in [references.json](backend/data/references.json). Clear cup and measuring-spoon amounts can now provide a scale. Stated servings can help when no compatible main ingredient is measured. For example, [Nebraska Extension](https://food.unl.edu/recipe/strawberry-banana-smoothie/) and [Downshiftology](https://downshiftology.com/recipes/strawberry-banana-smoothie/) give a milk range of 120–160 ml per banana under the catalog's 240 ml cup convention. Reference amounts are suggestions until reviewed. Saved recipes keep their reviewed amounts.
 
+### Discover and share
+
+Visitors can browse public cookbooks, search by dish, ingredient or author, and open matching recipes in the magazine. The homepage features the three most recently published or refreshed books. Its interactive masala chai example lets visitors change the yield, spice and sugar choices and preview the result without saving anything.
+
+In **Family Cookbook → Customize book**, choose a title, pen name, cover colour and photo. Books start private. Publishing shares a snapshot of only the selected recipes, including their method, tips and quantities. Check the text before publishing. Personal photos, account details, raw transcripts and recordings are excluded. Publish again to refresh edits, or clear the selection and save to withdraw the book.
+
+**Trending** ranks up to ten published recipes by distinct signed-in accounts or anonymous browser identifiers in the last seven days. These counts are approximate. **Recommended** compares public recipes with saved ingredients and cuisines in the browser and skips dishes already in the reader's cookbook.
+
 ## Technology Stack
 
 | Layer | Implementation |

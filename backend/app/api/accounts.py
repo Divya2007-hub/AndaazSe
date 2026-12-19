@@ -157,6 +157,9 @@ def gateway(path, factory):
     def health():
         return {"status": "ok"}
 
+    from . import library
+
+    library.install(auth, connection, directory, owner)
     minute = 0
 
     async def dispatch(scope, receive, send):
@@ -218,6 +221,7 @@ def gateway(path, factory):
         scope.setdefault("state", {})["token"] = token
         public = (
             path.startswith("/auth/social/")
+            or path == "/library" or path.startswith("/library/")
             or path
             in (
                 "/auth/providers",
@@ -284,6 +288,15 @@ def gateway(path, factory):
 
             if not public and not owner(token):
                 return await deny(401)
+            if not public and scope["method"] == "DELETE" and re.fullmatch(r"/recipes/[a-fA-F0-9-]{36}", path):
+                # Withdraw the public copy before deleting the private original.
+                with connection() as db, db:
+                    db.execute("""DELETE FROM readership WHERE id IN
+                        (SELECT id FROM publications JOIN books USING(slug)
+                         WHERE owner=? AND source=?)""", (uid, path.split("/")[-1].lower()))
+                    db.execute("""DELETE FROM publications WHERE slug IN
+                        (SELECT slug FROM books WHERE owner=?) AND source=?""",
+                        (uid, path.split("/")[-1].lower()))
             return await target(scope, replay, output)
         task = asyncio.create_task(target(scope, receive, output))
         try:

@@ -115,6 +115,7 @@ export function Layout() {
           <nav className={open ? "open" : ""}>
             <NavLink to="/">Home</NavLink>
             {location.pathname === "/" && <Link to="/#how">How it works</Link>}
+            <NavLink to="/discover">Discover</NavLink>
             <NavLink to="/cookbook">
               <BookOpen size={17} />
               Family Cookbook
@@ -145,7 +146,9 @@ export function Layout() {
       </header>
       <main>
         <PageControls />
-        {location.pathname === "/" || user ? (
+        {location.pathname === "/" ||
+        location.pathname === "/discover" ||
+        user ? (
           <Outlet />
         ) : user === undefined ? (
           <p>Opening your kitchen…</p>

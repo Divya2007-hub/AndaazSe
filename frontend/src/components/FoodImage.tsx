@@ -1,4 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Apple,
   CakeSlice,
@@ -101,7 +107,12 @@ const symbols: Record<string, string> = {
   beans: "🫘",
   corn: "🌽",
 };
+// Public readers have no authenticated photo lookup. Never send them to a
+// private endpoint or trigger the account-expiry reload on an unfamiliar dish.
+export const LocalIllustrations = createContext(false);
 function usePhoto(name: string, dish: boolean) {
+  const localOnly = useContext(LocalIllustrations);
+  if (localOnly) name = "";
   const key = "/food-image?dish=" + dish + "&name=" + encodeURIComponent(name);
   const [result, set] = useState<{ key: string; data: Credit }>();
   useEffect(() => {

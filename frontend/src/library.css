@@ -1,0 +1,547 @@
+.libPage {
+  padding: 25px 0 96px;
+  min-height: 78vh;
+  background:
+    radial-gradient(ellipse at top, #fffdf7, transparent 66%), #fcf4e6;
+  color: var(--ink);
+}
+.libHead {
+  text-align: center;
+  margin: 8px auto 34px;
+}
+.libHead h1 {
+  font:
+    550 clamp(44px, 6vw, 84px)/1.08 "Fraunces Variable",
+    Georgia,
+    serif;
+  letter-spacing: -0.055em;
+  margin: 12px 0 28px;
+}
+.libHead em {
+  color: var(--rust);
+  font-weight: 450;
+}
+.libSearch {
+  margin: auto;
+  width: min(625px, 100%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #c8aa88;
+  box-shadow: 0 5px 0 #eadbc7;
+  border-radius: 40px;
+  padding: 0 23px;
+  background: white;
+  color: var(--rust);
+}
+.libSearch input {
+  background: transparent;
+  min-width: 0;
+  padding: 0;
+  height: 60px;
+  width: 100%;
+  font-size: 18px;
+  border: none;
+  outline: none;
+  color: var(--ink);
+}
+.libSearch:focus-within {
+  outline: 2px solid var(--rust);
+}
+.libTabs,
+.libLine,
+.libMeta,
+.libSettings,
+.libEdit,
+.libSettings > a,
+.libSettings > span,
+.libMatch,
+.libTabs button,
+.libLine a,
+.libRank {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.libTabs {
+  justify-content: center;
+  gap: 32px;
+  border-bottom: 1px solid #cebda6;
+}
+.libTabs button {
+  border-bottom: 3px solid transparent;
+  font-weight: 650;
+  padding: 6px 4px 15px;
+  color: #765d49;
+}
+.libTabs button[aria-pressed="true"] {
+  border-color: var(--rust);
+  color: var(--rust);
+}
+.libLine,
+.libMeta,
+.libMatch {
+  justify-content: space-between;
+}
+.libLine {
+  margin: 32px 0 20px;
+}
+.libLine h2 {
+  font:
+    550 clamp(26px, 3vw, 40px)/1.15 "Fraunces Variable",
+    Georgia,
+    serif;
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+.libLine a,
+.libPage p a,
+.libMatch {
+  font-weight: 700;
+  color: var(--rust);
+  font-size: 15px;
+}
+.libGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 45px 4%;
+  padding: 8px 8px 0 0;
+}
+.libGrid article {
+  min-width: 0;
+}
+.libVolume {
+  width: 100%;
+  display: block;
+  transition: transform 0.23s;
+  box-shadow:
+    1px 2px #e1cdaa,
+    3px 4px #fff9e9,
+    5px 6px #aa876b,
+    8px 15px 17px #3d200e36;
+  border-radius: 3px 7px 7px 3px;
+}
+.libVolume:hover,
+.libVolume:focus-visible {
+  transform: translateY(-5px) rotate(-1deg);
+}
+.libPage button,
+.libForm button,
+.libEdit {
+  cursor: pointer;
+}
+.libMeta {
+  margin-top: 22px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.libMeta span {
+  white-space: nowrap;
+  color: #735c4d;
+  font-size: 14px;
+}
+.libGrid p {
+  margin: 3px 0;
+  font-size: 14px;
+  color: #705a48;
+}
+.libMatch {
+  width: 100%;
+  text-align: left;
+  border-bottom: 1px solid #dfcbb3;
+}
+.libRank {
+  gap: 22px;
+  text-align: left;
+  width: 100%;
+  border-bottom: 1px solid #dec8ad;
+  padding: 18px 10px;
+}
+.libRank:hover,
+.libMatch:hover {
+  background: #f7e8d4;
+}
+.libRank > strong {
+  font:
+    italic 44px "Fraunces Variable",
+    Georgia,
+    serif;
+  min-width: 1.3em;
+  color: var(--rust);
+}
+.libRank > img,
+.libMini {
+  width: 72px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 4px;
+  flex: none;
+}
+.libRank > b,
+.libRank > span > b {
+  font:
+    600 24px "Fraunces Variable",
+    Georgia,
+    serif;
+}
+.libRank small {
+  display: block;
+  color: #765d49;
+  font-size: 15px;
+}
+.libScore {
+  margin-left: auto;
+  color: var(--rust);
+  font-weight: bold;
+  font-size: 15px;
+}
+.libRank > span {
+  overflow-wrap: anywhere;
+}
+.clay {
+  --cover: #b3371b;
+  --print: #fff3ca;
+}
+.olive {
+  --cover: #364c32;
+  --print: #fff1be;
+}
+.berry {
+  --cover: #682039;
+  --print: #ffdda8;
+}
+.ink {
+  --cover: #163e58;
+  --print: #ffe8ad;
+}
+.saffron {
+  --cover: #f7b534;
+  --print: #4c2317;
+}
+.rose {
+  --cover: #ffa89e;
+  --print: #631d2d;
+}
+.libCover {
+  width: 100%;
+  display: block;
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 1/1.32;
+  overflow: hidden;
+  background: var(--cover);
+  color: var(--print);
+  text-align: center;
+  border-radius: 3px 6px 6px 3px;
+  isolation: isolate;
+}
+.zFlip .libCover,
+.zClosed .libCover,
+.libMini .libCover {
+  height: 100%;
+}
+.libCover:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    #250f0b66,
+    transparent 2%,
+    #fff3 3%,
+    #31160545 4%,
+    transparent 6%,
+    transparent 97%,
+    #250f0b33
+  );
+  z-index: 3;
+}
+.libCover:before {
+  content: "";
+  position: absolute;
+  inset: 3% 4% 3% 6%;
+  border: 1px solid currentColor;
+  opacity: 0.48;
+  z-index: 2;
+}
+.libImprint,
+.libAuthor,
+.libCover strong,
+.libCover img {
+  position: absolute;
+  display: block;
+}
+.libImprint {
+  top: 6%;
+  width: 100%;
+  font:
+    700 3.4cqw/1.1 "DM Sans Variable",
+    sans-serif;
+  letter-spacing: 0.13em;
+}
+.libImprint span {
+  font-size: 4cqw;
+  margin: 0 2%;
+}
+.libCover strong {
+  left: 9%;
+  width: 84%;
+  height: 32%;
+  top: 12%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-wrap: anywhere;
+  font:
+    570 11cqw/1 "Fraunces Variable",
+    Georgia,
+    serif;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.libCover img {
+  top: 46%;
+  left: 10%;
+  width: 82%;
+  height: 40%;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+}
+.libCover.olive img,
+.libCover.rose img {
+  border-radius: 46% 46% 2% 2%;
+}
+.libCover.berry img,
+.libCover.saffron img {
+  border-radius: 3%;
+}
+.libCover.berry strong,
+.libCover.olive strong {
+  font-style: italic;
+}
+.libAuthor {
+  bottom: 6%;
+  left: 8%;
+  width: 86%;
+  font:
+    650 4.3cqw/1.1 "DM Sans Variable",
+    sans-serif;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+.libSettings {
+  width: min(91%, 1070px);
+  margin: -12px auto 38px;
+  justify-content: center;
+  gap: 18px;
+  font-size: 15px;
+  flex-wrap: wrap;
+}
+.zine .libEdit {
+  border: 1px solid #4a291b;
+  border-radius: 40px;
+  font-weight: 700;
+  padding: 8px 18px;
+  background: #fffaf2;
+}
+.libSettings > a {
+  color: var(--rust);
+  font-weight: bold;
+}
+dialog:has(.libForm) {
+  max-width: min(92vw, 730px);
+  width: 730px;
+  max-height: 90dvh;
+  overflow: auto;
+}
+.libForm label,
+.libForm legend {
+  display: block;
+  font-weight: bold;
+  font-size: 15px;
+}
+.libForm input:not([type="checkbox"]) {
+  width: 100%;
+  display: block;
+  padding: 8px 10px;
+  border: 1px solid #c8aa88;
+  border-radius: 7px;
+  background: #fff;
+  margin: 3px 0 12px;
+}
+.libDesign {
+  display: grid;
+  grid-template-columns: 38% 1fr;
+  gap: 6%;
+  align-items: center;
+}
+.libForm fieldset {
+  padding: 0;
+  margin: 5px 0 12px;
+  border: 0;
+  min-width: 0;
+}
+.libForm fieldset button {
+  width: 33px;
+  height: 33px;
+  min-height: 0;
+  border-radius: 50%;
+  background: var(--cover);
+  color: var(--print);
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  margin: 5px 8px 3px 0;
+}
+.libForm fieldset img {
+  width: 33px;
+  height: 33px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.libForm fieldset button[aria-pressed="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.libForm p {
+  font-size: 14px;
+  margin: 8px 0 12px;
+}
+.libForm h3 {
+  margin: 15px 0 0;
+}
+.libPick {
+  max-height: 175px;
+  overflow: auto;
+  border-block: 1px solid #dec8ad;
+}
+.libPick label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  cursor: pointer;
+}
+.libPick input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--rust);
+}
+.zine .libForm .btn {
+  color: white;
+}
+@media (max-width: 900px) {
+  .libGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  .libGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 7%;
+  }
+  .libMeta {
+    display: block;
+    margin-top: 16px;
+  }
+  .libMeta span {
+    display: block;
+  }
+  .libRank {
+    gap: 10px;
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    padding: 14px 0;
+  }
+  .libRank > svg,
+  .libTabs svg {
+    display: none;
+  }
+  .libRank > strong {
+    font-size: 30px;
+  }
+  .libRank > img,
+  .libMini {
+    width: 50px;
+    height: 65px;
+  }
+  .libScore {
+    grid-column: 1/-1;
+    margin: 0;
+    font-size: 13px;
+  }
+  .libRank > span > b {
+    font-size: 19px;
+  }
+  .libRank small {
+    font-size: 13px;
+  }
+  .libTabs {
+    gap: 12px;
+    justify-content: space-between;
+  }
+  .libTabs button {
+    font-size: 14px;
+    padding: 6px 0;
+  }
+  .libSearch {
+    padding: 0 12px;
+    gap: 5px;
+  }
+  .libSearch input {
+    font-size: 16px;
+    height: 52px;
+  }
+  .libLine a {
+    font-size: 13px;
+    white-space: nowrap;
+    gap: 2px;
+  }
+  .libDesign {
+    display: block;
+  }
+  .libDesign > div:first-child {
+    width: 145px;
+    margin: auto auto 18px;
+  }
+  .libSettings {
+    gap: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .libVolume:hover {
+    transform: none;
+  }
+}
+
+.libHead .eyebrow {
+  justify-content: center;
+}
+.libForm .btn {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+.libCover .libAuthor {
+  text-wrap: balance;
+}
+.libPage .libRank .libMini .libCover {
+  font-size: 10px;
+}
+@media (min-width: 1000px) {
+  .libPage {
+    padding-top: 8px;
+  }
+  .libHead {
+    margin-bottom: 24px;
+  }
+  .libHead h1 {
+    font-size: clamp(46px, 5vw, 70px);
+    margin: 8px 0 22px;
+  }
+  .libLine {
+    margin: 24px 0 15px;
+  }
+}
