@@ -184,7 +184,6 @@ export function ChaiExample() {
           data={issue}
           destination={issue[0].session_id}
           t={(line) => line}
-          update={() => {}}
           close={() => {
             open(undefined);
             requestAnimationFrame(() => {

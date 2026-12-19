@@ -1,3 +1,4 @@
+import { Voice } from "./Voice";
 import {
   localDish,
   baseName,
@@ -95,7 +96,7 @@ export function Heading({
   children?: ReactNode;
 }) {
   return (
-    <div className="recipeHeading">
+    <div className={draft ? "recipeHeading draftHeading" : "recipeHeading"}>
       {r.photos?.cover ? (
         <img className="cover" src={photoUrl(r, "cover")} alt={r.title} />
       ) : (
@@ -104,9 +105,8 @@ export function Heading({
       <div>
         <div className="eyebrow">{r.category || "Family recipe"}</div>
         <h1>{r.title || "Name your recipe"}</h1>
-        {!draft && r.title && !r.photos?.cover && !localDish(r.title) && (
-          <CreditLink name={r.title} dish />
-        )}
+        {r.session_id && <Voice key={r.session_id} id={r.session_id} />}
+        {draft && children}
         {r.family && (
           <p className="byline">
             From the kitchen of <em>{r.family}</em>
@@ -128,7 +128,7 @@ export function Heading({
             </span>
           )}
         </div>
-        {children}
+        {!draft && children}
       </div>
     </div>
   );
@@ -159,12 +159,12 @@ export function Ingredients({
   s,
   correct,
   visual,
-  optionalVisual,
+  pending,
   onEdit,
 }: {
   s: State;
-  visual?: (index: number, extra?: boolean) => ReactNode;
-  optionalVisual?: (name: string) => ReactNode;
+  visual?: (index: number, text: string) => ReactNode;
+  pending?: Set<number>;
   correct?: (id: string, data: object) => void;
   onEdit?: (e: Entry) => void;
 }) {
@@ -192,33 +192,23 @@ export function Ingredients({
       <li
         key={key}
         className={
-          (visual && index >= 0 ? "illustratedRow " : "") +
-          (extra ? "extraPart" : "")
+          (visual && index >= 0 ? "draftRow " : "") + (extra ? "extraPart" : "")
         }
       >
-        {visual &&
-          index >= 0 &&
-          (index === 500 ? optionalVisual?.(name) : visual(index, extra))}
         <span className="ingredientName">
-          {!extra &&
-            !visual &&
-            s.complete &&
-            !(s as Recipe).photos?.["i" + index] && (
-              <KitchenArt name={name} category={item?.category} />
-            )}
-          {!extra &&
-            !visual &&
-            index >= 0 &&
-            (s as Recipe).photos?.["i" + index] && (
-              <img
-                className="kArt"
-                src={photoUrl(s as Recipe, "i" + index)}
-                alt=""
-              />
-            )}
+          {!extra && s.complete && !(s as Recipe).photos?.["i" + index] && (
+            <KitchenArt name={name} category={item?.category} />
+          )}
+          {!extra && index >= 0 && (s as Recipe).photos?.["i" + index] && (
+            <img
+              className="kArt"
+              src={photoUrl(s as Recipe, "i" + index)}
+              alt=""
+            />
+          )}
           {extra && <small className="extraTag">+ Extra </small>}
           {bilingual(extra ? baseName(name) : name || "Ingredient", locale)}
-          {item && (
+          {item && !visual && (
             <small
               className="block font-normal"
               style={{ textTransform: "capitalize" }}
@@ -226,7 +216,9 @@ export function Ingredients({
               {item.role || "required"}
             </small>
           )}
-          {note && <small className="block font-normal">{note}</small>}
+          {!visual && note && (
+            <small className="block font-normal">{note}</small>
+          )}
           {!visual &&
             index >= 0 &&
             s.estimation.batch?.items[index]?.decision && (
@@ -239,16 +231,23 @@ export function Ingredients({
               </small>
             )}
         </span>
-        <div className="measure">
-          {bilingual(amount(q, u, item?.upper), locale, true) ||
-            (/to taste|स्वाद अनुसार|स्वादानुसार|as required/i.test(phrase)
-              ? "Adjust to taste"
-              : extra && item
-                ? printAmount(item, locale)
-                : "Quantity needed")}
-          {suggested && <span className="suggested">Suggested</span>}
-        </div>
-        {ref && (
+        {visual && index >= 0 ? (
+          visual(
+            index,
+            bilingual(amount(q, u, item?.upper), locale, true) || "Set amount",
+          )
+        ) : (
+          <div className="measure">
+            {bilingual(amount(q, u, item?.upper), locale, true) ||
+              (/to taste|स्वाद अनुसार|स्वादानुसार|as required/i.test(phrase)
+                ? "Adjust to taste"
+                : extra && item
+                  ? printAmount(item, locale)
+                  : "Quantity needed")}
+            {suggested && <span className="suggested">Suggested</span>}
+          </div>
+        )}
+        {!visual && ref && (
           <button
             type="button"
             aria-label={"How we estimated " + name}
@@ -257,7 +256,7 @@ export function Ingredients({
             <Info size={19} />
           </button>
         )}
-        {edit && (
+        {(!visual || index < 0) && edit && (
           <button type="button" aria-label={"Edit " + name} onClick={edit}>
             <Pencil size={17} />
           </button>
@@ -276,38 +275,45 @@ export function Ingredients({
     );
   return (
     <>
-      <h3>Ingredients</h3>
+      {(!pending?.size ||
+        pending.size !== s.estimation.batch?.items.length) && (
+        <h3>Ingredients</h3>
+      )}
       <ul className="ingredientList">
         {s.estimation.batch ? (
           ingredientGroups(s.estimation.batch.items).flatMap((group) =>
-            group.map((index, pos) => {
-              const item = s.estimation.batch!.items[index];
-              const edits = item.recorded.flatMap(entries);
-              const direction = variables.find(
-                (v) => v.scope === "direction" && item.ids.includes(v.id),
-              );
-              return row(
-                item.ingredient + index,
-                item.ingredient,
-                item.quantity,
-                item.unit,
-                item.estimated,
-                item.phrase,
-                !item.decision && onEdit && edits.length
-                  ? () =>
-                      edits.length === 1
-                        ? onEdit(edits[0])
-                        : pickGroup(item.recorded[0])
-                  : !item.decision && correct && direction
-                    ? () => choose(direction.id)
-                    : undefined,
-                pos && !item.quantity && /enter|not specified/i.test(item.note)
-                  ? ""
-                  : item.note,
-                index,
-                pos > 0,
-              );
-            }),
+            group
+              .filter((index) => !pending?.has(index))
+              .map((index, pos) => {
+                const item = s.estimation.batch!.items[index];
+                const edits = item.recorded.flatMap(entries);
+                const direction = variables.find(
+                  (v) => v.scope === "direction" && item.ids.includes(v.id),
+                );
+                return row(
+                  item.ingredient + index,
+                  item.ingredient,
+                  item.quantity,
+                  item.unit,
+                  item.estimated,
+                  item.phrase,
+                  !item.decision && onEdit && edits.length
+                    ? () =>
+                        edits.length === 1
+                          ? onEdit(edits[0])
+                          : pickGroup(item.recorded[0])
+                    : !item.decision && correct && direction
+                      ? () => choose(direction.id)
+                      : undefined,
+                  pos &&
+                    !item.quantity &&
+                    /enter|not specified/i.test(item.note)
+                    ? ""
+                    : item.note,
+                  index,
+                  pos > 0,
+                );
+              }),
           )
         ) : (
           <>
@@ -375,27 +381,6 @@ export function Ingredients({
             )}
           </details>
         )}
-      {s.complete && !!s.estimation.batch?.optional.length && (
-        <details>
-          <summary>Other ingredients to consider</summary>
-          <p>Common in similar recipes, but not mentioned in yours.</p>
-          <ul className="ingredientList">
-            {s.estimation.batch.optional.map((i) =>
-              row(
-                i.ingredient,
-                i.ingredient,
-                i.quantity,
-                i.unit,
-                true,
-                "",
-                undefined,
-                "",
-                500,
-              ),
-            )}
-          </ul>
-        </details>
-      )}
       {!s.estimation.batch?.items.length &&
         !s.ingredients.length &&
         !variables.length &&

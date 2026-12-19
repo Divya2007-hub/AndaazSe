@@ -1,6 +1,5 @@
-import { Voice } from "../components/Voice";
+import { bilingual, recipeLocale } from "../components/foodCatalog";
 import { DraftImages } from "../components/FoodImage";
-import { Calibration } from "../components/Quantities";
 import { Intelligence } from "../components/Intelligence";
 import {
   IngredientNode,
@@ -10,7 +9,7 @@ import {
 } from "../components/VisualEditor";
 import { useEffect, useState, useRef } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
-import { Undo2, Pencil, Mic, BookmarkCheck } from "lucide-react";
+import { Undo2, Mic, BookmarkCheck } from "lucide-react";
 import { api, event } from "../services/api";
 import { useSession } from "../hooks/useSession";
 import {
@@ -57,7 +56,11 @@ export function Begin() {
           {busy ? "Starting…" : "New recording"}
         </button>
       </Recorder>
-      {error && <p className="studioWelcome" role="alert">{error}</p>}
+      {error && (
+        <p className="studioWelcome" role="alert">
+          {error}
+        </p>
+      )}
     </section>
   );
 }
@@ -160,7 +163,7 @@ function Session({ id, review }: { id: string; review: boolean }) {
   };
   const projected = projectRecipe(s, { ...meta, photos });
   const displayed = review ? projected : s;
-  const node = (i: number, compact = false) => {
+  const node = (i: number, text: string) => {
     const batch = s.estimation.batch!;
     const accepted = batch.optional
       .map((_, n) => 500 + n)
@@ -171,12 +174,12 @@ function Session({ id, review }: { id: string; review: boolean }) {
       i >= 500 || i < batch.items.length ? i : accepted[i - batch.items.length];
     return (
       <IngredientNode
-        compact={compact}
+        text={text}
         index={i}
         r={projected}
         base={s}
+        fallback={ginger && i === missingGinger ? gingerGrams : undefined}
         refresh={accept}
-        update={setPhotos}
         apply={(change) => {
           const changes = { ...draft.changes };
           if (change) changes[key] = change;
@@ -262,12 +265,7 @@ function Session({ id, review }: { id: string; review: boolean }) {
       )}
       {review ? (
         <Heading draft r={projected}>
-          <Voice id={id} />
-          <button className="editLink" onClick={() => openDetails(true)}>
-            <Pencil size={18} />
-            Edit Recipe
-          </button>
-          <small className="block">Save your recipe to download the PDF.</small>
+          {!details && <PhotoPicker r={projected} slot="cover" update={setPhotos} />}
         </Heading>
       ) : s.complete ? (
         <div className="studioStatus">
@@ -287,6 +285,7 @@ function Session({ id, review }: { id: string; review: boolean }) {
       )}
       {details && (
         <Dialog title="Edit Recipe" close={() => openDetails(false)}>
+          <PhotoPicker r={projected} slot="cover" update={setPhotos} />
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -372,90 +371,64 @@ function Session({ id, review }: { id: string; review: boolean }) {
           s.instructions.length > 0 ||
           s.planned.length > 0) && (
           <article className="paper recipeBody">
-            {review && (
-              <>
-                <PhotoPicker r={projected} slot="cover" update={setPhotos} />
-                <p className="editorHint">
-                  Select an ingredient to change its name, amount, unit or
-                  photo. Save Recipe to keep edits. Photos save immediately.
-                </p>
-              </>
-            )}
             {review && (ginger || pendingAmounts.length > 0) && (
               <section tabIndex={-1} id="confirmAmounts">
                 <h3>Confirm before saving</h3>
-                <p>Accept these suggestions or adjust each ingredient below.</p>
-                {ginger && (
-                  <div className="line">
-                    <span>
-                      {ginger.ingredient} · {gingerGrams} g{" "}
-                      <small>
-                        Suggested · 2 g per serving of tea
-                        {!meta.servings && " (assuming one serving)"}
-                      </small>
-                    </span>
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() =>
-                        changeDraft({
-                          changes: {
-                            ...draft.changes,
-                            [missingGinger]: {
-                              original:
-                                s.estimation.batch!.items[missingGinger]
-                                  .ingredient,
-                              ingredient: ginger.ingredient,
-                              quantity: gingerGrams,
-                              unit: "g",
-                              decision: "edited",
+                <p>Tap an amount to change it, or confirm it as shown.</p>
+                {[
+                  ...pendingAmounts,
+                  ...(ginger ? [{ item: ginger, index: missingGinger }] : []),
+                ].map(({ item, index }) => {
+                  const suggestion = index === missingGinger && ginger;
+                  const quantity = suggestion ? gingerGrams : item.quantity!;
+                  const unit = suggestion ? "g" : item.unit!;
+                  return (
+                    <div className="line" key={index}>
+                      <span>
+                        {bilingual(item.ingredient, recipeLocale(projected))}
+                      </span>
+                      {node(
+                        index,
+                        bilingual(
+                          quantity + " " + unit,
+                          recipeLocale(projected),
+                          true,
+                        ),
+                      )}
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() =>
+                          changeDraft({
+                            changes: {
+                              ...draft.changes,
+                              [index]: {
+                                original:
+                                  s.estimation.batch!.items[index].ingredient,
+                                ingredient: item.ingredient,
+                                quantity,
+                                unit,
+                                decision: suggestion ? "edited" : "accepted",
+                              },
                             },
-                          },
-                        })
-                      }
-                    >
-                      Use {gingerGrams} g
-                    </button>
-                  </div>
-                )}
-                {pendingAmounts.map(({ item, index }) => (
-                  <div className="line" key={index}>
-                    {item.ingredient} · {item.quantity} {item.unit}
-                    <button
-                      className="btn"
-                      type="button"
-                      onClick={() =>
-                        changeDraft({
-                          changes: {
-                            ...draft.changes,
-                            [index]: {
-                              original: item.ingredient,
-                              ingredient: item.ingredient,
-                              quantity: item.quantity,
-                              unit: item.unit,
-                              decision: "accepted",
-                            },
-                          },
-                        })
-                      }
-                    >
-                      Confirm
-                    </button>
-                  </div>
-                ))}
+                          })
+                        }
+                      >
+                        Confirm
+                      </button>
+                    </div>
+                  );
+                })}
               </section>
             )}
             <Ingredients
               visual={review ? node : undefined}
-              optionalVisual={
+              pending={
                 review
-                  ? (name) =>
-                      node(
-                        500 +
-                          s.estimation.batch!.optional.findIndex(
-                            (v) => v.ingredient === name,
-                          ),
-                      )
+                  ? new Set([
+                      ...pendingAmounts.map((p) => p.index),
+                      ...(ginger ? [missingGinger] : []),
+                    ])
                   : undefined
               }
               s={displayed}
@@ -475,7 +448,7 @@ function Session({ id, review }: { id: string; review: boolean }) {
                   !s.complete ||
                   !s.estimation.batch?.items.some((i) => i.ids.includes(e.id)),
               ),
-              ...s.suggested,
+              ...(review ? [] : s.suggested),
             ].map((e) => (
               <div className="line" key={e.id}>
                 {e.action === "plan" ? "Planned" : "Suggested"} · {e.ingredient}{" "}
@@ -529,14 +502,16 @@ function Session({ id, review }: { id: string; review: boolean }) {
             {review && <Notes r={meta} />}
           </article>
         )}
-        <Intelligence
-          s={s}
-          resolve={(pid, data) =>
-            run(async () => {
-              await send("/proposals/" + pid, data);
-            })
-          }
-        />
+        {!review && (
+          <Intelligence
+            s={s}
+            resolve={(pid, data) =>
+              run(async () => {
+                await send("/proposals/" + pid, data);
+              })
+            }
+          />
+        )}
         {editing && (
           <Dialog
             title={"Edit " + editing.ingredient}
@@ -607,19 +582,6 @@ function Session({ id, review }: { id: string; review: boolean }) {
               Save Recipe
             </button>
           </form>
-        )}
-        {review && (
-          <details className="fold">
-            <summary>Personal measurements &amp; recipe sources</summary>
-            <Calibration
-              s={s}
-              change={(path, data, method) =>
-                run(async () => {
-                  await send(path, data, method);
-                })
-              }
-            />
-          </details>
         )}
         <Timeline s={s} />
         <div className="line tools">

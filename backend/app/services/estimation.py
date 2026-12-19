@@ -529,7 +529,7 @@ def project(state, refs, settings, profile, unknown):
     resolved = {
         pid: item
         for item in batch["items"]
-        if item["estimated"] and item["note"].startswith("Suggested ratio")
+        if item["estimated"] and item["note"].startswith(("Suggested ratio", "Suggested small amount"))
         for pid in item["ids"]
     }
     details = variables(state, directions, estimates, ledger)
@@ -541,7 +541,7 @@ def project(state, refs, settings, profile, unknown):
                 unit=item["unit"],
                 status="INFERRED",
                 explanation=item["note"],
-                evidence=["conversation ratio"],
+                evidence=["model estimate" if item["note"].startswith("Suggested small") else "conversation ratio"],
             )
     batch["covered"].extend(covered)
     return dict(

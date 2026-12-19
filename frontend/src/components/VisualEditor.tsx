@@ -108,7 +108,7 @@ export function PhotoPicker({
   update,
 }: {
   r: Recipe;
-  slot: string;
+  slot: "cover";
   update: (images: Images) => void;
 }) {
   const [msg, set] = useState(""),
@@ -140,8 +140,7 @@ export function PhotoPicker({
     <div className="photoPicker">
       <label>
         <PhotoIcon size={18} />
-        {existing ? "Replace" : "Upload"}{" "}
-        {slot === "cover" ? "recipe" : "ingredient"} photo
+        {existing ? "Replace" : "Upload"} dish photo
         <input
           disabled={busy}
           type="file"
@@ -159,8 +158,7 @@ export function PhotoPicker({
         </button>
       )}
       <small>
-        Food only · Up to 8 MB. Compressed to {slot === "cover" ? "200" : "32"}{" "}
-        KB or less and screened by Google Gemini before storage.
+        Dish or drink only · Up to 8 MB · Screened by Google Gemini.
       </small>
       <small role="status">{busy ? "Checking photo…" : msg}</small>
     </div>
@@ -168,20 +166,20 @@ export function PhotoPicker({
 }
 
 export function IngredientNode({
-  compact,
+  text,
+  fallback,
   r,
   index,
   base,
   apply,
-  update,
   refresh,
 }: {
   r: Recipe;
-  compact?: boolean;
+  text: string;
+  fallback?: string;
   index: number;
   base: State;
   apply: (c?: Change) => void;
-  update: (images: Images) => void;
   refresh: (s: State) => void;
 }) {
   const batch = base.estimation.batch!;
@@ -202,76 +200,20 @@ export function IngredientNode({
         note: "",
       }
     : batch.items[index];
-  const item = index >= 500 ? orig : r.estimation.batch!.items[index],
-    slot = "i" + key;
+  const row = r.estimation.batch!.items[index];
+  const item = fallback ? { ...row, quantity: fallback, unit: "g" } : row;
   const [open, show] = useState(false);
-  const label =
-    item.decision === "edited"
-      ? "Edited"
-      : item.decision === "accepted"
-        ? "Accepted"
-        : !item.quantity
-          ? "Needs confirmation"
-          : item.estimated
-            ? "AI suggestion"
-            : item.spoken_quantity
-              ? "Spoken"
-              : "Confirmed";
-  const art = r.photos?.[slot] ? (
-    <img className="kArt" src={photoUrl(r, slot)} alt="" />
-  ) : (
-    <KitchenArt name={item.ingredient} category={item.category} />
-  );
-  const edit = (
-    decision: Change["decision"],
-    quantity = item.quantity,
-    unit = item.unit,
-  ) =>
-    apply({
-      decision,
-      ingredient: item.ingredient,
-      original: orig.ingredient,
-      quantity: quantity || null,
-      unit: unit || "",
-    });
   return (
-    <div className="ingredientNode">
+    <div className="amountControl">
       <button
         type="button"
-        aria-label={"Adjust " + item.ingredient}
+        aria-label={"Adjust " + item.ingredient + ", " + text}
         onClick={() => show(true)}
       >
-        {!compact && art}
-        <span>{compact ? "Edit extra" : label}</span>
+        {text}
       </button>
-      {item.estimated && !item.upper && (
-        <div className="decide">
-          <button type="button" onClick={() => edit("accepted")}>
-            Accept
-          </button>
-          <button type="button" onClick={() => edit("rejected")}>
-            Reject
-          </button>
-        </div>
-      )}
       {open && (
         <Dialog title={"Adjust " + item.ingredient} close={() => show(false)}>
-          <div className="artLine">
-            {art}
-            <div>
-              {label}
-              <br />
-              {item.upper
-                ? item.quantity +
-                  "–" +
-                  item.upper +
-                  " " +
-                  item.unit +
-                  " · Enter a single value to replace this range."
-                : item.phrase}
-            </div>
-          </div>
-          <PhotoPicker r={r} slot={slot} update={update} />
           <MeasureForm
             {...{ item, orig, base, refresh }}
             prior={r.changes?.[key]}
@@ -363,19 +305,11 @@ function MeasureForm({
         void submit();
       }}
     >
-      <label>
-        Ingredient name
-        <input
-          value={name}
-          onChange={(e) => rename(e.target.value)}
-          required
-          maxLength={100}
-        />
-      </label>
       <div className="amountInputs">
         <label>
           Quantity
           <input
+            autoFocus
             type="number"
             min=".000001"
             max="10000000"
@@ -401,34 +335,49 @@ function MeasureForm({
           />
         </label>
       </div>
-      {Number(orig.quantity) > 0 && unit === orig.unit && Number(q) > 0 && (
-        <div
-          className="amountGraph"
-          aria-label="Compare amounts for this ingredient"
-        >
-          {[
-            [orig.estimated ? "Suggested" : "Original", orig.quantity],
-            ["Your amount", q],
-          ].map(([label, value]) => (
-            <div key={label}>
-              <span>{label}</span>
-              <div>
-                <i
-                  style={{
-                    width:
-                      (100 * Number(value)) /
-                        Math.max(Number(q), Number(orig.quantity)) +
-                      "%",
-                  }}
-                />
+      <details>
+        <summary>Change ingredient name</summary>
+        <label>
+          Ingredient name
+          <input
+            value={name}
+            onChange={(e) => rename(e.target.value)}
+            required
+            maxLength={100}
+          />
+        </label>
+      </details>
+      {Number(orig.quantity) > 0 &&
+        Number(q) !== Number(orig.quantity) &&
+        unit === orig.unit &&
+        Number(q) > 0 && (
+          <div
+            className="amountGraph"
+            aria-label="Compare amounts for this ingredient"
+          >
+            {[
+              [orig.estimated ? "Suggested" : "Original", orig.quantity],
+              ["Your amount", q],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <span>{label}</span>
+                <div>
+                  <i
+                    style={{
+                      width:
+                        (100 * Number(value)) /
+                          Math.max(Number(q), Number(orig.quantity)) +
+                        "%",
+                    }}
+                  />
+                </div>
+                <b>
+                  {value} {unit}
+                </b>
               </div>
-              <b>
-                {value} {unit}
-              </b>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
       <datalist id="kitchenUnits">
         {[
           "g",
@@ -543,7 +492,7 @@ function MeasureForm({
       </details>
       {error && <p role="alert">{error}</p>}
       <button className="btn" disabled={saving || !name.trim() || !unit.trim()}>
-        Apply ingredient
+        Confirm
       </button>
       {prior && (
         <button type="button" onClick={() => save()}>

@@ -1,4 +1,5 @@
-import { Voice } from "../components/Voice";
+import { CreditLink } from "../components/FoodImage";
+import { localDish } from "../components/foodCatalog";
 import { Link, useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { lazy, Suspense } from "react";
@@ -66,11 +67,6 @@ export function Cookbook() {
   return (
     <Suspense fallback={<p className="wrap">Opening your cookbook…</p>}>
       <Magazine
-        update={(recipe) =>
-          set((old) =>
-            old?.map((r) => (r.session_id === recipe.session_id ? recipe : r)),
-          )
-        }
         {...{
           data,
           list,
@@ -88,7 +84,6 @@ export function Cookbook() {
     </Suspense>
   );
 }
-import { PhotoPicker } from "../components/VisualEditor";
 import { Breakdown } from "../components/Quantities";
 import { Export } from "../components/Export";
 export function EditRecipe({ r }: { r: Recipe }) {
@@ -137,7 +132,7 @@ export function EditRecipe({ r }: { r: Recipe }) {
 }
 export function Viewer() {
   const { id } = useParams(),
-    { data: r, error, set } = useLoad<Recipe>("/recipes/" + id);
+    { data: r, error } = useLoad<Recipe>("/recipes/" + id);
   if (!r)
     return <section className="wrap">{error || "Opening recipe…"}</section>;
   return (
@@ -147,15 +142,9 @@ export function Viewer() {
         <EditRecipe r={r} />
       </div>
       <Heading r={r}>
-        <PhotoPicker
-          r={r}
-          slot="cover"
-          update={(photos) => set({ ...r, photos })}
-        />
         <Link className="btn" to={"/cook?recipe=" + r.session_id}>
           Cook this recipe
         </Link>
-        <Voice key={r.session_id} id={r.session_id} />
         <Export r={r} />
       </Heading>
       <article className="paper recipeBody">
@@ -173,6 +162,9 @@ export function Viewer() {
       {r.estimation && (
         <details className="fold tools">
           <summary>About the measurements &amp; sources</summary>
+          {!r.photos?.cover && !localDish(r.title) && (
+            <CreditLink name={r.title} dish />
+          )}
           <Breakdown d={r.estimation} explain={!!r.explanations} />
         </details>
       )}

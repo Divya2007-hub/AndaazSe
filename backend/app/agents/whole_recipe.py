@@ -45,6 +45,11 @@ Always check whether the main ingredient needs prior cooking. Suggest missing pr
 questions: short review questions for genuinely missing preparation, timing, heat or uncertain words.
 suggestions: optional missing actions strongly supported by technique, 'before step number|action'.
 Use 1-based positions, N+1 to append. No numeric values or new ingredients here. Never imply they were spoken.
+small_amounts: For an ingredient explicitly described as a little, thoda sa, itna sa, थोड़ा सा or similar,
+give one conservative culinary estimate for this batch as 'English ingredient|decimal amount|g, ml or tsp'.
+Use the dish, technique and batch size. Only suggest when the context supports a small amount.
+Never add ingredients, estimate optional extras, or fill in to-taste instructions. Return [] if unsure.
+Keep this estimate separate from the spoken fields.
 ratios: ONLY for ingredients already mentioned with unknown amounts. Each string is
 'target|anchor|factor|reason'. Use a positive decimal multiplier of a measured ingredient
 in the SAME dimension and unit. Use clear spoken relationships or well-established technique ratios
@@ -100,6 +105,7 @@ def infer(lines):
         questions: list[str],
         suggestions: list[str],
         ratios: list[str],
+        small_amounts: list[str] | None = None,
     ) -> str:
         """Return the complete recipe with 1-based transcript references and pipe separators."""
         agent.cancel(after_current_tools=True)
@@ -224,6 +230,7 @@ def infer(lines):
             questions=[q.strip() for q in questions[:6] if 0 < len(q.strip()) <= 180],
             suggestions=suggestions[:12],
             ratios=ratios[:100],
+            small_amounts=(small_amounts or [])[:30],
         )
         return "Recipe assembled"
 
@@ -329,6 +336,7 @@ def merge(db, sid, state, result, records):
     result.update(
         questions=analysis.get("questions", []),
         ratios=analysis.get("ratios", []),
+        small_amounts=analysis.get("small_amounts", []),
         unclear=analysis.get("unclear", []),
         suggestions=analysis.get("suggestions", []),
     )

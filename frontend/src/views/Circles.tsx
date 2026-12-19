@@ -170,7 +170,6 @@ function Circle({
             destination="contents"
             close={() => select()}
             t={(t) => t}
-            update={() => {}}
           />
         </LocalIllustrations.Provider>
       </section>

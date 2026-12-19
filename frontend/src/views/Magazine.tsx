@@ -28,7 +28,6 @@ import {
   bilingual,
   printAmount,
 } from "../components/foodCatalog";
-import { PhotoPicker } from "../components/VisualEditor";
 import { sections, Export } from "../components/Export";
 import { Start } from "../components/Layout";
 import { api } from "../services/api";
@@ -46,7 +45,6 @@ type Props = {
   toggle: (v: boolean) => void;
   error: string;
   busy: boolean;
-  update: (r: Recipe) => void;
   change: (r: Recipe, remove?: boolean) => void;
 };
 const palettes = [
@@ -127,16 +125,7 @@ function rows(r: Recipe): Row[] {
     note: "",
     estimated: false,
   };
-  if (batch)
-    return [
-      ...batch.items,
-      ...(batch.optional || []).map((i) => ({
-        ...empty,
-        ...i,
-        estimated: true,
-        role: "optional" as const,
-      })),
-    ];
+  if (batch) return batch.items;
   return [
     ...r.ingredients.map((i) => ({ ...empty, ...i })),
     ...(variables || [])
@@ -511,7 +500,6 @@ type ReaderProps = {
   destination: string;
   t: Translate;
   close: () => void;
-  update: (r: Recipe) => void;
   control?: ReturnType<typeof useBookLanguage>;
 };
 export function Reader(props: ReaderProps) {
@@ -544,7 +532,6 @@ function BookPages({
   destination,
   t,
   close,
-  update,
 }: {
   circle?: string;
   remember: (id: string) => void;
@@ -556,7 +543,6 @@ function BookPages({
   destination: string;
   t: Translate;
   close: () => void;
-  update: (r: Recipe) => void;
 }) {
   const hindi = control.print?.language === "hi";
   const [{ w, h, small }, resize] = useState(size);
@@ -977,11 +963,6 @@ function BookPages({
           <Link to={"/recipe/" + r.session_id}>Review recipe</Link>
           <EditRecipe r={r} />
           <Export compact r={r} />
-          <PhotoPicker
-            slot="cover"
-            r={r}
-            update={(photos) => update({ ...r, photos })}
-          />
         </div>
       )}
     </div>
@@ -1100,7 +1081,6 @@ export default function Magazine({
   error,
   busy,
   change,
-  update,
 }: Props) {
   const [selected, select] = useState<string>(),
     [pending, pick] = useState(""),
@@ -1140,7 +1120,6 @@ export default function Magazine({
           destination={selected}
           control={{ print, language, message, cancelTranslation }}
           t={print?.t ?? original}
-          update={update}
           close={() => {
             select(undefined);
             requestAnimationFrame(() =>

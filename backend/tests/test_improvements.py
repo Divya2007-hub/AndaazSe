@@ -117,14 +117,16 @@ def test_private_images_and_deletion(tmp_path, monkeypatch):
         )
         out = BytesIO()
         Image.new("RGB", (50, 50), "orange").save(out, format="PNG")
-        for slot in ("cover", "i0"):
-            path = recipe + "/photos/" + slot
-            assert a.put(path, content=b"invalid").status_code == 422
-            a.put(path, content=out.getvalue()).raise_for_status()
-            assert Image.open(BytesIO(a.get(path).content)).format == "WEBP"
-            assert b.put(path, content=out.getvalue()).status_code == 404
-            assert b.get(path).status_code == 404
-            assert b.delete(path).status_code == 404
+        ingredient = recipe + "/photos/i0"
+        assert a.put(ingredient, content=out.getvalue()).status_code == 422
+        assert a.get(ingredient).status_code == 404
+        path = recipe + "/photos/cover"
+        assert a.put(path, content=b"invalid").status_code == 422
+        a.put(path, content=out.getvalue()).raise_for_status()
+        assert Image.open(BytesIO(a.get(path).content)).format == "WEBP"
+        assert b.put(path, content=out.getvalue()).status_code == 404
+        assert b.get(path).status_code == 404
+        assert b.delete(path).status_code == 404
         assert b.delete(recipe).status_code == 404
         assert b.delete(rec).status_code == 404
         assert a.delete(rec).is_success

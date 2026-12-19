@@ -309,6 +309,33 @@ def finish_batch(batch, conversation, portions):
                 estimated=True,
                 note="Suggested ratio · " + reason,
             )
+    # Only fill a single unresolved, explicitly vague addition after stronger evidence.
+    small = {}
+    limits = {"g": 20, "ml": 30, "tsp": 3}
+    for proposal in conversation.get("small_amounts", []):
+        if not isinstance(proposal, str):
+            continue
+        fields = proposal.split("|")
+        if len(fields) != 3:
+            continue
+        name, amount, unit = (part.strip() for part in fields)
+        if unit not in limits or not re.fullmatch(r"\d{1,2}(?:\.\d{1,3})?", amount):
+            continue
+        if D("0.01") <= D(amount) <= limits[unit]:
+            small.setdefault(canonical(name), set()).add((D(amount), unit))
+    for name, choices in small.items():
+        if len(choices) != 1 or len(groups.get(name, [])) != 1:
+            continue
+        row = groups[name][0]
+        phrase = row.get("phrase") or ""
+        if (row.get("quantity") or row.get("spoken_quantity") or row.get("upper")
+                or row.get("role") in {"optional", "conditional"}
+                or re.search(r"to taste|स्वाद|as needed|if needed|optional|ज़रूरत|जरूरत|સ્વાદ", phrase, re.I)
+                or not re.search(r"\b(?:a little|a bit|tiny bit|thod[ai]|thor[ai]|itn[ai])\b|थो[डड़]़?[ाी]|इतना|થોડ", phrase, re.I)):
+            continue
+        value, unit = choices.pop()
+        row.update(quantity=practical(value, unit), unit=unit, estimated=True,
+                   note="Suggested small amount · confirm for this batch")
     for item in items:
         item["status"] = (
             "NEEDS_CONFIRMATION"

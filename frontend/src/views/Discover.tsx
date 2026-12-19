@@ -112,7 +112,6 @@ export default function Discover() {
               t={(text) => text}
               onRead={track}
               close={close}
-              update={() => {}}
             />
           </LocalIllustrations.Provider>
         ) : (

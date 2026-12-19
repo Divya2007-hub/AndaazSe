@@ -187,3 +187,19 @@ def test_missing_evidence_keeps_taste_open(api):
     assert items["rice"]["estimated"]
     assert items["sugar"]["quantity"] is None
     assert "to taste" in items["sugar"]["phrase"]
+
+
+def test_small_amounts_require_spoken_evidence_and_review():
+    from backend.app.services.batch import finish_batch
+
+    def row(name, phrase, quantity=None):
+        return dict(ingredient=name, phrase=phrase, quantity=quantity, estimated=False)
+
+    rows = [row("ginger", "thoda sa adrak"), row("sugar", "itna sa", "5"),
+            row("salt", "a little to taste"), row("milk", "milk"),
+            row("pepper", "a little pepper"), row("butter", "इतना सा मक्खन")]
+    finish_batch({"items": rows}, {"small_amounts": [
+        "ginger|2|g", "sugar|3|g", "salt|1|g", "milk|10|ml", "pepper|90|g",
+        "butter|4|g", "cardamom|1|g"]}, None)
+    assert [r["quantity"] for r in rows] == ["2", "5", None, None, None, "4"]
+    assert rows[0]["status"] == rows[5]["status"] == "INFERRED"

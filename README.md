@@ -41,7 +41,7 @@ Choose **Start Recording** or **Explore Cookbook** to continue through sign-in. 
 1. **Record with consent.** Capture up to 15 minutes of active audio. Pause, resume or end the recording yourself. Silence alone does not end it. Live transcription options include English, Hindi, Gujarati and mixed speech, depending on the provider.
 2. **Review the draft.** The app uses the full transcript to reconstruct ingredients, steps, timing, texture, heat and pressure-cooker whistles. For supported Hindi and Gujarati names, the editor shows the local label first and English in brackets. English recordings keep English labels.
 3. **Check the amounts.** If the cook says to add milk and later suggests extra milk if needed, the editor groups the optional addition under the same image. Edit each amount separately. Calibrate a katori, glass, cup or spoon and compare the original and edited amounts.
-4. **Confirm suggestions.** For example, if a chai recipe calls for a little ginger, the app can suggest 2 g per serving. Accept or correct the estimate before saving. You can also add a dish photo while recording or reviewing.
+4. **Confirm suggestions.** For example, if a chai recipe calls for a little ginger, the app can suggest 2 g per serving. Accept or correct the estimate before saving. Tap an amount to edit it, then confirm. Add a dish photo under the title during review.
 5. **Save privately, then export.** Open the saved recipe to edit, copy or download it. The PDF lists ingredients and amounts in two columns, followed by numbered instructions. Resolve missing required quantities and unconfirmed estimates if export is blocked.
 
 ### My Cookbook
@@ -52,7 +52,7 @@ Open the cover to see the table of contents. Search, favorites and category filt
 
 ### Recipe photos and ingredient artwork
 
-On a draft or saved recipe, use **Upload recipe photo**, **Replace photo** or **Remove photo** to manage its private cover image (JPEG, PNG or WebP up to 8 MB and 20 megapixels). The server compresses photos to WebP (200 KB per dish, 32 KB per ingredient) and sends the compressed image to Google Gemini for food and safety screening before storage. Uploads require a configured Gemini key and image-capable model. Failed or unavailable checks leave the existing image unchanged. Automated moderation can make mistakes. The reader tries the saved photo, an exact bundled image, then the cached Wikimedia resolver. It uses illustrations when no licensed match is available. The editor, saved recipes and magazine share 215 AI-generated ingredient illustrations and an illustrated Paneer Butter Masala cover. Uploaded photos take priority. The local catalog matches complete names and common English, Hindi, Hinglish and Gujarati aliases before trying the online image service. To add an ingredient, place a square WebP in frontend/public/ingredients and register its filename and aliases in frontend/src/components/foodCatalog.ts.
+On a draft or inside **Edit Recipe** for a saved dish, use **Upload dish photo**, **Replace dish photo** or **Remove photo** to manage its private cover image (JPEG, PNG or WebP up to 8 MB and 20 megapixels). The server compresses the dish photo to WebP (up to 200 KB) and sends the compressed image to Google Gemini for food and safety screening before storage. Uploads require a configured Gemini key and image-capable model. Failed or unavailable checks leave the existing image unchanged. Automated moderation can make mistakes. The reader tries the saved photo, an exact bundled image, then the cached Wikimedia resolver. It uses illustrations when no licensed match is available. The editor, saved recipes and magazine share 215 AI-generated ingredient illustrations and an illustrated Paneer Butter Masala cover. Only the finished dish or drink photo can be changed. The local catalog matches complete names and common English, Hindi, Hinglish and Gujarati aliases before trying the online image service. To add an ingredient, place a square WebP in frontend/public/ingredients and register its filename and aliases in frontend/src/components/foodCatalog.ts.
 
 ### Reading in English or Hindi
 
@@ -164,7 +164,7 @@ These screenshots show the current frontend running locally. The cooks, books, v
 | --- | --- |
 | ![Sunday Kitchen cover beside its numbered recipe index](docs/screenshots/cookbook.webp) | ![Masala Chai spread with the language menu and private voice control](docs/screenshots/magazine.webp) |
 
-[Open the saved recipe view](docs/screenshots/saved.webp) to see where the cook can replace a photo, play a private recording, start Cook Mode or download the PDF.
+[Open the saved recipe view](docs/screenshots/saved.webp) to see where the cook can play a private recording, start Cook Mode or download the PDF.
 
 | Cover design | Public recipes |
 | --- | --- |
