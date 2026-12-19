@@ -7,11 +7,11 @@
 [![Model provider Google Gemini](https://img.shields.io/badge/Model-Google%20Gemini-365C8D)](#technology-stack)
 [![Hosted on AWS EC2](https://img.shields.io/badge/Hosting-AWS%20EC2-A44324)](#aws-deployment)
 
-[**Live demo**](https://andaazse.duckdns.org) · [Recording studio](https://andaazse.duckdns.org/studio) · [Family cookbook](https://andaazse.duckdns.org/cookbook) · [Run locally](#installation-and-local-setup)
+[**Live demo**](https://andaazse.duckdns.org) · [Recording studio](https://andaazse.duckdns.org/studio) · [My Cookbook](https://andaazse.duckdns.org/cookbook) · [Run locally](#installation-and-local-setup)
 
 ![Andaaz Se homepage with a thali and the message “Recipes aren't measured. They're remembered.”](docs/screenshots/hackathon/home.webp)
 
-> **Try it without a microphone.** Create a password account, open **New recording**, then expand **Recording options & privacy**. Under **Transcription**, choose **Try a sample recipe** and click **Try the sample**. Review the Gajar Ka Halwa recipe, select an ingredient to adjust it, then save it or download the PDF. The sample uses prepared text.
+> **Try it without a microphone.** Create a password account, open **New recording**, then expand **Recording options & privacy**. Under **Transcription**, choose **Try a sample recipe** and click **Try the sample**. Review the Gajar Ka Halwa recipe, select an ingredient to adjust it, then save it. Open the saved recipe to download its PDF. The sample uses prepared text.
 
 ## Problem Statement
 
@@ -23,35 +23,78 @@ Andaaz Se turns natural cooking conversations into structured, editable recipes.
 
 ## Key Features
 
-| In the kitchen | What the app does |
+On the [homepage](https://andaazse.duckdns.org), try the **masala chai** example without signing in. Choose one to eight cups, adjust the spices and sweetness, then preview the magazine page. The example saves nothing. The homepage also features the three most recently published or refreshed cookbooks.
+
+Choose **Start Recording** or **Explore Cookbook** to continue through sign-in. Use a password account or Google where configured. After sign-in, the app takes you back to the destination you chose.
+
+| Signed-in navigation | What you can do |
 | --- | --- |
-| Record | Capture up to **15 minutes of active audio** per recording. Pause, resume or end it explicitly. Silence alone does not finish the recipe. |
-| Follow the conversation | Display live transcription with Hindi, English and automatic Hindi–English language options. |
-| Reconstruct the recipe | Interpret the dish, ingredients and sequence across speech fragments, including recipes outside the reference catalog. Preserve spoken cues such as heat, texture, timing and pressure-cooker whistles. |
-| Review quantities | Separate spoken amounts from estimates, flag unresolved measurements and let the cook correct the result. |
-| Edit visually | Choose a katori, glass, cup or spoon, adjust its capacity and compare the original and edited amounts. |
-| Keep family recipes | Sign in, save recipes privately, reopen, edit or delete them. Browse the interactive cookbook magazine with 3D page turns. |
-| Share a copy | Download a decorated PDF with ingredients, measurement labels and numbered instructions. |
+| [Discover](https://andaazse.duckdns.org/discover) | Search community cookbooks, see the weekly top ten and find recommendations. |
+| [My Cookbook](https://andaazse.duckdns.org/cookbook) | Edit saved recipes, design your magazine and choose what to publish. |
+| [Collaborator](https://andaazse.duckdns.org/circles) | Invite people into a private kitchen circle and exchange selected recipes and voice recordings. |
+| [Cook Mode](https://andaazse.duckdns.org/cook) | Find a dish using pantry ingredients and cook it step by step. |
+| [Profile](https://andaazse.duckdns.org/profile) | Check your recipe count, top recipes and favourites, or sign out. |
+| [Start Recording](https://andaazse.duckdns.org/studio) | Capture a cooking conversation and turn it into an editable recipe. |
 
-Google OAuth and password authentication are implemented. For public demos, use a password account while the Google client remains in testing. See [verification status](#testing).
+### Record, review and export
 
-### Reading the family cookbook
+1. **Record with consent.** Capture up to 15 minutes of active audio. Pause, resume or end the recording yourself. Silence alone does not end it. Live transcription options include English, Hindi, Gujarati and mixed speech, depending on the provider.
+2. **Review the draft.** The app uses the full transcript to reconstruct ingredients, steps, timing, texture, heat and pressure-cooker whistles. For supported Hindi and Gujarati names, the editor shows the local label first and English in brackets. English recordings keep English labels.
+3. **Check the amounts.** If the cook says to add milk and later suggests extra milk if needed, the editor groups the optional addition under the same image. Edit each amount separately. Calibrate a katori, glass, cup or spoon and compare the original and edited amounts.
+4. **Confirm suggestions.** For example, if a chai recipe calls for a little ginger, the app can suggest 2 g per serving. Accept or correct the estimate before saving. You can also add a dish photo while recording or reviewing.
+5. **Save privately, then export.** Open the saved recipe to edit, copy or download it. The PDF lists ingredients and amounts in two columns, followed by numbered instructions. Resolve missing required quantities and unconfirmed estimates if export is blocked.
+
+### My Cookbook
+
+Recipes appear oldest first in the numbered index and inside the magazine. **Customize book** lets you change the title, pen name and cover. Choose a complete magazine design such as **Royal thali**, **Mango season** or **Cocoa studio**, or combine six colours with seven photos. **Public recipes** controls publication separately.
 
 Open the cover to see the table of contents. Search, favorites and category filters narrow the choices on the desk. Every choice opens the same complete private book. Use **Contents**, the arrows, a drag or a swipe to browse. Escape closes the issue. Page numbers are calculated for the current screen and language, so they can differ between desktop spreads and single mobile pages.
 
-On a draft or saved recipe, use **Upload recipe photo**, **Replace photo** or **Remove photo** to manage its private cover image (JPEG, PNG or WebP up to 8 MB). The server compresses photos to WebP (200 KB per dish, 32 KB per ingredient) and sends the compressed image to Google Gemini for food and safety screening before storage. Uploads require a configured Gemini key and image-capable model. Failed or unavailable checks leave the existing image unchanged. Automated moderation can make mistakes. The reader tries the saved photo, an exact bundled image, then the cached Wikimedia resolver. It uses illustrations when no licensed match is available. The editor, saved recipes and magazine share 215 AI-generated ingredient illustrations and an illustrated Paneer Butter Masala cover. Uploaded photos take priority. The local catalog matches complete names and common English, Hindi, Hinglish and Gujarati aliases before trying the online image service. To add an ingredient, place a square WebP in frontend/public/ingredients and register its filename and aliases in frontend/src/components/foodCatalog.ts.
+### Recipe photos and ingredient artwork
 
-**English** is the default language. English and Hindi use the browser's on-device Translator API and may require a language pack. The selector also appears next to Contents in an open book. If local translation is unavailable, signed-in readers can opt in to sending printed text to Gemini. Translation only changes the magazine view. The original transcript, measurements, editor and PDF remain unchanged. If the browser cannot translate or the result changes numeric tokens, the reader keeps the previous version.
+On a draft or saved recipe, use **Upload recipe photo**, **Replace photo** or **Remove photo** to manage its private cover image (JPEG, PNG or WebP up to 8 MB and 20 megapixels). The server compresses photos to WebP (200 KB per dish, 32 KB per ingredient) and sends the compressed image to Google Gemini for food and safety screening before storage. Uploads require a configured Gemini key and image-capable model. Failed or unavailable checks leave the existing image unchanged. Automated moderation can make mistakes. The reader tries the saved photo, an exact bundled image, then the cached Wikimedia resolver. It uses illustrations when no licensed match is available. The editor, saved recipes and magazine share 215 AI-generated ingredient illustrations and an illustrated Paneer Butter Masala cover. Uploaded photos take priority. The local catalog matches complete names and common English, Hindi, Hinglish and Gujarati aliases before trying the online image service. To add an ingredient, place a square WebP in frontend/public/ingredients and register its filename and aliases in frontend/src/components/foodCatalog.ts.
+
+### Reading in English or Hindi
+
+In the open magazine, use **Language** beside **Contents** to switch from the default English view to Hindi. English and Hindi use the browser's on-device Translator API and may require a language pack. If local translation is unavailable, signed-in readers can opt in to sending printed text to Gemini. Translation only changes the magazine view. The original transcript, measurements, editor and PDF remain unchanged. If the browser cannot translate or the result changes numeric tokens, the reader keeps the previous version.
+
+### How quantity suggestions work
 
 The quantity comparison uses the published catalog in [references.json](backend/data/references.json). Clear cup and measuring-spoon amounts can now provide a scale. Stated servings can help when no compatible main ingredient is measured. For example, [Nebraska Extension](https://food.unl.edu/recipe/strawberry-banana-smoothie/) and [Downshiftology](https://downshiftology.com/recipes/strawberry-banana-smoothie/) give a milk range of 120–160 ml per banana under the catalog's 240 ml cup convention. Reference amounts are suggestions until reviewed. Saved recipes keep their reviewed amounts.
 
 ### Discover and share
 
-Visitors can browse public cookbooks, search by dish, ingredient or author, and open matching recipes in the magazine. The homepage features the three most recently published or refreshed books. Its interactive masala chai example lets visitors change the yield, spice and sugar choices and preview the result without saving anything.
+Sign in to search **Discover** by dish, ingredient, cookbook title or author. Anyone with a direct public book or public cooking link can open it without signing in.
 
-In **Family Cookbook → Customize book**, choose a title, pen name and an illustrated or photographic magazine cover, or pair a cover colour with a photo. Books start private. Open **Public recipes** to manage publication separately. Publishing shares a snapshot of only the selected recipes, including their method, tips and quantities. Check the text before publishing. Personal photos, account details, raw transcripts and recordings are excluded. Publish again to refresh edits, or clear the selection and save to withdraw the book.
+In **My Cookbook**, open **Public recipes** and select the recipes to publish. Each published recipe is a snapshot of the method, tips and quantities. Review the text for personal details first. Publish again to refresh edited recipes, or clear the selection and save to withdraw the book. Deleting a saved recipe also withdraws it from publication.
 
 **Trending** ranks up to ten published recipes by distinct signed-in accounts or anonymous browser identifiers in the last seven days. These counts are approximate. **Recommended** compares public recipes with saved ingredients and cuisines in the browser and skips dishes already in the reader's cookbook.
+
+### Profile and favourites
+
+**Profile** shows your total saved recipes and ranks your top recipes by the number of other signed-in readers who have favourited each one. Each reader counts once per recipe. Your own heart does not increase your ranking. Use the heart in My Cookbook or on an open community recipe to add it to your favourites. **Sign out** appears last.
+
+### Cook Mode
+
+Choose **Cook this recipe** from a saved recipe, a public book or a shared circle recipe. You can also start in Cook Mode and search personal and public dishes. Enter comma-separated pantry items such as `milk, ginger, tea` to match ingredient names and aliases. Results prioritise the fewest missing ingredients, then the most matches.
+
+- Set the original serving count if missing, then choose your batch size. Numeric amounts, ranges and matching quantities in steps scale together. Check partial additions manually. Timings and recorded instructions stay unchanged.
+- Tick off ingredients and follow one step at a time. Choose a suggested substitute or type your own. The original amount stays visible because substitutions do not convert quantities automatically.
+- Serving changes and substitutions apply only to the current session. The saved recipe stays intact.
+
+### Collaborator and private voice playback
+
+Create a kitchen circle with a nickname or join one with a single-use invitation. The host can replace or cancel the active code, which expires after 24 hours. Each member chooses which recipes to contribute. Members can read one another's shared books and see saved edits as they happen.
+
+| Who can open it | What they can see | Original voice |
+| --- | --- | --- |
+| Cookbook owner | Private recipes, photos and transcripts | Available when the cook opted into private audio storage |
+| Current circle members | Selected recipes, book title and cover, without private uploads or transcripts | Only clips explicitly shared for that recipe with the speaker's permission |
+| Public readers | Published snapshots without personal photos, account details or transcripts | Never included |
+
+Enable private audio storage during recording to preserve the cook's voice. Replay available clips during review, on saved recipes, in the private magazine or in Cook Mode. Sharing voice with a circle is a separate choice per recipe. It gives **current and future members** access to the selected recipe's current clips.
+
+Members can leave, and the host can remove members or delete the circle. Departing members' contributions leave the circle. Personal recipes remain intact. The server checks access on each audio request, including requests for part of a recording. Revoking access cannot recall buffered or downloaded audio.
 
 ## Technology Stack
 
@@ -84,17 +127,24 @@ flowchart TD
     J --> K
     K --> L["Cook confirms or edits"]
     L -->|"Save recipe"| M["Account-specific SQLite cookbook"]
-    L -->|"Download"| N["Recipe PDF"]
+    M -->|"Reviewed quantities"| N["Recipe PDF"]
+    M -->|"Publish selected snapshots"| P["Discover"]
+    M -->|"Share selected recipes"| Q["Read-only circle books"]
+    M --> R["Cook Mode"]
+    P --> R
+    Q --> R
     B -->|"Optional audio storage consent"| O["Backend upload to private Amazon S3"]
 ```
 
 During recording, final speech segments update the recipe while the transcript remains available. At completion, the model can reconsider earlier fragments in context. If inference is unavailable, local rules can still process the transcript. Unsupported measurements can remain open for review.
 
+Each account has its own SQLite recipe workspace. Shared records track accounts, circle membership, invitation digests, public snapshots, readership and favourites. The backend streams private S3 audio through authenticated requests.
+
 ## Application Screenshots
 
-These captures use the built-in sample and a separate local account. The [homepage](docs/screenshots/hackathon/home.webp) appears above. Select any image to inspect it at full size.
+These earlier hackathon captures show an older layout and use the built-in sample and a separate local account. The [homepage](docs/screenshots/hackathon/home.webp) appears above. Select any image to inspect it at full size.
 
-| Recording studio | Family cookbook cover |
+| Recording studio | My Cookbook cover |
 | --- | --- |
 | ![Physical recorder, Hindi language selector and two unchecked consent options](docs/screenshots/hackathon/studio.webp) | ![Colourful interactive cookbook cover and recipe index](docs/screenshots/hackathon/cover.webp) |
 
@@ -181,9 +231,11 @@ The live demo runs on one **ARM64 EC2 t4g.small** in Northern Virginia. Docker C
 - The EC2 runtime role supplies temporary AWS credentials for Transcribe and S3. A separate deployment role handles infrastructure and budgets. The server does not depend on a developer laptop or AWS CLI session.
 - The production Google callback is `https://andaazse.duckdns.org/api/auth/social/google/callback`.
 
-[ARM64 build and hosting notes](docs/hackathon-hosting.md) · [Deployment access](docs/deployment-access.md) · [Compose configuration](deploy/compose.yaml) · [Caddy configuration](deploy/Caddyfile)
+[Automatic deployment from main](deploy/AUTO_DEPLOY.md) · [ARM64 build and hosting notes](docs/hackathon-hosting.md) · [Deployment access](docs/deployment-access.md) · [Compose configuration](deploy/compose.yaml) · [Caddy configuration](deploy/Caddyfile)
 
 ## Testing
+
+The following results describe an earlier verification run. Run the commands below for current results.
 
 **205 automated tests passed** in the verified workspace on 19 December 2026. This count includes 203 backend tests and 2 frontend audio tests. Live checks are separate.
 
@@ -221,11 +273,3 @@ Future priorities include real-kitchen speech evaluation, broader licensed regio
 ## Hackathon
 
 Built for the **AWS WeMakeDevs Winter Hackathon**.
-
-## Cook Mode and private circles
-
-Choose **Cook Mode** to search personal and public recipes or enter comma-separated pantry items. Matching uses ingredient names and aliases. Set the original serving count if it is missing. Ingredient quantities and exact matching measurements in steps scale together. Check partial additions manually. Substitutions and serving changes stay in the current view.
-
-Under **Collaborators**, create a circle using a nickname. A host can issue one single-use invitation at a time, valid for 24 hours. Each member selects their own recipes. A circle shares a read-only view of saved changes, cover and title. Removing a member withdraws their contributions. Deleting a circle leaves each cook’s personal recipes intact.
-
-Enable private voice storage during recording to keep the original audio. Circle sharing requires a separate choice per recipe and the speaker’s permission. Saving a checked voice option shares the current clips with all current and future members. Access is checked on every playback request, including range requests. Removing access cannot recall downloaded or buffered audio. Public Discover snapshots exclude voice, private identifiers, transcripts and personal photos.
