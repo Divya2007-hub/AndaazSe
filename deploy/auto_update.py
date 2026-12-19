@@ -89,6 +89,7 @@ def build(dest, sha):
     run(*test, "--user", "node", "-v", str(dest/"frontend")+":/src:ro",
         "-w", "/src", "node:24-bookworm-slim", "node", "--test", "tests/*.test.mjs")
     run(*test, "-v", str(dest/"backend/tests")+":/srv/backend/tests:ro",
+        "-v", str(dest/"backend/data/fixtures.json")+":/srv/backend/data/fixtures.json:ro",
         "-e", "ANDAAZ_ENV=test", "-e", "ANDAAZ_DB=/tmp/test.sqlite",
         "-e", "ANDAAZ_PROVIDER=local", CANDIDATE, "python", "-m", "pytest",
         "backend/tests", "-q", "-p", "no:cacheprovider", "--tb=short")
