@@ -312,15 +312,7 @@
 }
 
 #confirmAmounts,
-.draftPhoto {
-  border: 1px solid #c5caa9;
-  border-radius: 18px;
-  background: #f7f6ec;
-  padding: 18px;
-  margin: 18px 0;
-}
 #confirmAmounts .line,
-.draftPhoto,
 .photoPicker {
   display: flex;
   align-items: center;
@@ -334,9 +326,6 @@
   font-size: 14px;
   min-height: 38px;
   padding: 8px 15px;
-}
-.draftPhoto img {
-  border-radius: 12px;
 }
 .photoPicker small {
   font-size: 12px;

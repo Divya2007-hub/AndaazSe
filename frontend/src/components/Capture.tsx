@@ -1,3 +1,4 @@
+import { Dialog } from "./Recipe";
 import { useBlocker } from "react-router-dom";
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { Mic, Square, Languages, ChevronDown } from "lucide-react";
@@ -25,6 +26,7 @@ export default function Capture({
   const [language, lang] = useState("hi-IN"),
     [mode, choose] = useState("amazon"),
     [store, save] = useState(false),
+    [asking, ask] = useState(false),
     [consent, agree] = useState(false),
     [active, setActive] = useState(false),
     [stage, setStage] = useState(""),
@@ -232,6 +234,8 @@ export default function Capture({
     }
   }
   async function begin() {
+    if (!consent || !asking) return;
+    ask(false);
     setStage("Opening your microphone");
     fail("");
     failed.current = false;
@@ -478,7 +482,14 @@ export default function Capture({
             Try the sample
           </button>
         ) : (
-          <button className="voiceAction" disabled={!consent} onClick={begin}>
+          <button
+            className="voiceAction"
+            onClick={() => {
+              agree(false);
+              save(false);
+              ask(true);
+            }}
+          >
             <Mic size={36} /> Start Recording
           </button>
         )}
@@ -545,44 +556,56 @@ export default function Capture({
               recipe.
             </p>
           </details>
-          {mode !== "demo" && (
+        </fieldset>
+        {asking && (
+          <Dialog title="Before you record" close={() => ask(false)}>
             <label className="voicePermission">
               <input
                 type="checkbox"
+                required
                 checked={consent}
                 onChange={(e) => agree(e.target.checked)}
-              />{" "}
+              />
               <span>
-                I agree to record my voice, save my words and let{" "}
+                <strong>Allow recording and transcription</strong>I agree to
+                record my voice and let{" "}
                 {mode === "amazon"
-                  ? "a cloud speech service"
+                  ? "Amazon Transcribe"
                   : "my browser’s speech service"}{" "}
-                transcribe them. My words may be analysed online to write this
-                recipe.
+                turn it into text. My words will be saved and may be analysed
+                online to create this recipe.
               </span>
             </label>
-          )}
-        </fieldset>
-        {!active && mode !== "demo" && (
-          <label className="voicePermission">
-            <input
-              disabled={active}
-              type="checkbox"
-              checked={store}
-              onChange={(e) => save(e.target.checked)}
-            />{" "}
-            <span>
-              Save the cook’s voice privately for playback (optional). Share
-              with a circle later, with permission.
-            </span>
-          </label>
+            <label className="voicePermission">
+              <input
+                type="checkbox"
+                checked={store}
+                onChange={(e) => save(e.target.checked)}
+              />
+              <span>
+                <strong>Save audio privately (optional)</strong>
+                Keep the cook’s voice for playback. You can share it later with
+                a private circle if the cook agrees.
+              </span>
+            </label>
+            <div className="dialogBottom">
+              <button type="button" onClick={() => ask(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={!consent}
+                onClick={begin}
+              >
+                <Mic size={18} /> Start Recording
+              </button>
+            </div>
+          </Dialog>
         )}
         {(error || t.error) && <p role="alert">{error || t.error}</p>}
         {!active && !rec.current && mode !== "demo" && (
-          <p className="voiceLimit">
-            {!consent && "Agree to recording to start. "}Up to 15 minutes per
-            recording.
-          </p>
+          <p className="voiceLimit">Up to 15 minutes per recording.</p>
         )}
         {!active && !stopped && (
           <details className="vkTips">

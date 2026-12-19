@@ -378,8 +378,12 @@
   line-height: 1.42;
   cursor: pointer;
 }
-.voiceDesk fieldset .voicePermission {
-  margin-top: 12px;
+.voiceDesk .voicePermission strong {
+  display: block;
+  margin-bottom: 4px;
+}
+.voiceDesk .voicePermission + .voicePermission {
+  border-top: 1px solid var(--line);
 }
 .voiceDesk .voicePermission input {
   flex: none;
@@ -534,9 +538,6 @@
   }
   .voiceDesk .options {
     margin: 4px 0 0;
-  }
-  .voiceDesk fieldset .voicePermission {
-    margin: 0;
   }
   .studioStart > p {
     max-width: 75%;

@@ -285,18 +285,6 @@ function Session({ id, review }: { id: string; review: boolean }) {
           drain={drain}
         />
       )}
-      {!review && (
-        <div className="paper draftPhoto">
-          {photos.cover && (
-            <img
-              alt="Draft dish"
-              width={120}
-              src={"/api/recipes/" + id + "/photos/cover?v=" + photos.cover}
-            />
-          )}
-          <PhotoPicker r={projected} slot="cover" update={setPhotos} />
-        </div>
-      )}
       {details && (
         <Dialog title="Edit Recipe" close={() => openDetails(false)}>
           <form
@@ -620,17 +608,19 @@ function Session({ id, review }: { id: string; review: boolean }) {
             </button>
           </form>
         )}
-        <details className="fold">
-          <summary>Personal measurements &amp; recipe sources</summary>
-          <Calibration
-            s={s}
-            change={(path, data, method) =>
-              run(async () => {
-                await send(path, data, method);
-              })
-            }
-          />
-        </details>
+        {review && (
+          <details className="fold">
+            <summary>Personal measurements &amp; recipe sources</summary>
+            <Calibration
+              s={s}
+              change={(path, data, method) =>
+                run(async () => {
+                  await send(path, data, method);
+                })
+              }
+            />
+          </details>
+        )}
         <Timeline s={s} />
         <div className="line tools">
           {review && !s.complete && (
