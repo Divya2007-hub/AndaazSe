@@ -1,37 +1,109 @@
-# Andaaz Se · Preserving Generations of Taste
+# Andaaz Se — अंदाज़ से
 
-*Recipes aren't measured. They're remembered.*
+**Preserving generations of taste through AI.**
 
-Andaaz Se turns spoken cooking commentary into a family cookbook. Speak in Hindi, Gujarati, English or a mix of Hindi and English. The app keeps the original words alongside the ingredients, quantities and steps so the next cook can follow both the recipe and the cues that matter.
+[![Speech recognition with Amazon Transcribe](https://img.shields.io/badge/Speech-Amazon%20Transcribe-986017)](#system-architecture)
+[![Agents built with Strands](https://img.shields.io/badge/Agents-Strands-486345)](#system-architecture)
+[![Model provider Google Gemini](https://img.shields.io/badge/Model-Google%20Gemini-365C8D)](#technology-stack)
+[![Hosted on AWS EC2](https://img.shields.io/badge/Hosting-AWS%20EC2-A44324)](#aws-deployment)
 
-![Andaaz Se home page](docs/screenshots/home-1366.png)
+[**Live demo**](https://andaazse.duckdns.org) · [Recording studio](https://andaazse.duckdns.org/studio) · [Family cookbook](https://andaazse.duckdns.org/cookbook) · [Run locally](#installation-and-local-setup)
 
-[Try the demo](#try-the-demo) · [Run locally](#run-locally) · [How estimates work](#how-estimates-work) · [Sample recipe PDF](docs/audio-only-example.pdf)
+![Andaaz Se homepage with a thali and the message “Recipes aren't measured. They're remembered.”](docs/screenshots/hackathon/home.webp)
 
-## From the kitchen to the cookbook
+> **Try it without a microphone.** Create a password account, open **New recording**, then expand **Recording options & privacy**. Under **Transcription**, choose **Try a sample recipe** and click **Try the sample**. Review the Gajar Ka Halwa recipe, select an ingredient to adjust it, then save it or download the PDF. The sample uses prepared text.
 
-1. **Record** — Choose a language and speak naturally. The app uses audio only. Pauses do not end the recording.
-2. **Follow along** — See live words when streaming is available. An unclear quantity stays open while the cook continues.
-3. **Review** — End Recording brings the full conversation together. Check the suggested totals, edit ingredients and revisit the original transcript.
-4. **Keep the recipe** — Save it to the Family Cookbook, copy it or download a PDF.
+## Problem Statement
 
-| Recording | Recipe review | Family Cookbook |
+Traditional Indian recipes often rely on intuitive measurements such as “थोड़ा सा”, “एक कटोरी” and “अंदाज़ से”. A grandmother knows which bowl she means and how the carrots should feel before she adds milk. A beginner reading a list of ingredients may miss both details. When that knowledge stays in one kitchen, it can disappear between generations.
+
+## Our Solution
+
+Andaaz Se turns natural cooking conversations into structured, editable recipes. The cook can keep talking while quantities remain uncertain. At the end, the app reviews the entire transcript, groups repeated additions and prepares numbered instructions. The family can revisit the original words alongside the recipe.
+
+## Key Features
+
+| In the kitchen | What the app does |
+| --- | --- |
+| Record | Capture up to **15 minutes of active audio** per recording. Pause, resume or end it explicitly. Silence alone does not finish the recipe. |
+| Follow the conversation | Display live transcription with Hindi, English and automatic Hindi–English language options. |
+| Reconstruct the recipe | Interpret the dish, ingredients and sequence across speech fragments, including recipes outside the reference catalog. Preserve spoken cues such as heat, texture, timing and pressure-cooker whistles. |
+| Review quantities | Separate spoken amounts from estimates, flag unresolved measurements and let the cook correct the result. |
+| Edit visually | Choose a katori, glass, cup or spoon, adjust its capacity and compare the original and edited amounts. |
+| Keep family recipes | Sign in, save recipes privately, reopen, edit or delete them. Browse the interactive cookbook magazine with 3D page turns. |
+| Share a copy | Download a decorated PDF with ingredients, measurement labels and numbered instructions. |
+
+Google OAuth and password authentication are implemented. For public demos, use a password account while the Google client remains in testing. See [verification status](#testing).
+
+## Technology Stack
+
+| Layer | Implementation |
+| --- | --- |
+| Web interface | Next.js, React, TypeScript, Tailwind CSS, Framer Motion, Lucide and react-pageflip |
+| Audio | Browser MediaRecorder, Web Audio API and AudioWorklet for mono 16 kHz PCM |
+| API | Python, FastAPI, Pydantic, Uvicorn, REST and WebSockets |
+| Speech | Amazon Transcribe Streaming through a Node.js AWS SDK worker, with browser speech recognition where supported |
+| Recipe reasoning | **Strands Agents** with **Google Gemini** in production. Local options include Ollama and deterministic processing. |
+| Measurements | Structured recipe references, unit conversion and Python decimal arithmetic |
+| Storage and export | SQLite, private Amazon S3 objects, html2canvas and jsPDF |
+| Identity and hosting | Google OAuth, password sessions, AWS EC2 Graviton, Docker Compose, Caddy and DuckDNS |
+
+## System Architecture
+
+```mermaid
+flowchart TD
+    A["Cook selects language and consents"] --> B["Browser microphone"]
+    B -->|"PCM over secure WebSocket"| C["FastAPI and Node.js worker"]
+    C --> D["Amazon Transcribe Streaming"]
+    D -->|"Partial and final text"| E["Live transcript"]
+    E -->|"Final segments"| F["Recipe state and pending quantities"]
+    F -->|"End Recording and full transcript"| G["Strands Agents with Gemini"]
+    G --> H["Retrieve compatible recipe references"]
+    H --> I["Convert units, scale to batch and average"]
+    F -->|"Spoken quantities and utensil calibration"| I
+    G --> J["Ordered instructions and cooking cues"]
+    I --> K["Review spoken, suggested and unresolved amounts"]
+    J --> K
+    K --> L["Cook confirms or edits"]
+    L -->|"Save recipe"| M["Account-specific SQLite cookbook"]
+    L -->|"Download"| N["Recipe PDF"]
+    B -->|"Optional audio storage consent"| O["Backend upload to private Amazon S3"]
+```
+
+During recording, final speech segments update the recipe while the transcript remains available. At completion, the model can reconsider earlier fragments in context. If inference is unavailable, local rules can still process the transcript. Unsupported measurements can remain open for review.
+
+## Application Screenshots
+
+These captures use the built-in sample and a separate local account. The [homepage](docs/screenshots/hackathon/home.webp) appears above. Select any image to inspect it at full size.
+
+| Recording studio | Family cookbook cover |
+| --- | --- |
+| ![Physical recorder, Hindi language selector and two unchecked consent options](docs/screenshots/hackathon/studio.webp) | ![Colourful interactive cookbook cover and recipe index](docs/screenshots/hackathon/cover.webp) |
+
+![Open cookbook magazine showing Gajar Ka Halwa and the cook’s six instructions](docs/screenshots/hackathon/magazine.webp)
+
+| Visual measurement editor | Recipe review | Generated PDF |
 | --- | --- | --- |
-| ![Live commentary](docs/screenshots/listening-390.png) | ![Ingredient quantities and steps](docs/screenshots/review-390.png) | ![Saved recipes](docs/screenshots/cookbook-390.png) |
+| ![Adjusting carrots using two medium katoris](docs/screenshots/hackathon/editor.webp) | ![Gajar Ka Halwa review with spoken and unresolved amounts](docs/screenshots/hackathon/review.webp) | ![First page rendered from the downloaded sample PDF](docs/screenshots/hackathon/pdf.webp) |
 
-## How estimates work
+## Innovation
 
-Suppose someone says *“One kilo of carrots, 200 grams of sugar, a little more sugar.”* The app keeps the **200 g** as spoken. If compatible published recipes support a suggested total, it labels that suggestion separately. It never counts a suggested total as an additional scoop of sugar.
+**What does “थोड़ा और” mean after 200 g of sugar?** The 200 g stays in the record. The second phrase describes an addition of unknown size. A suggested batch total must never be counted as another full addition.
 
-For each eligible, unique reference, the engine scales the target quantity to the cook’s known batch size. It takes the arithmetic mean of those scaled quantities. A change to the batch can change the suggestion while the recorded amounts stay intact. Calibrate a household bowl before comparing its contents with references measured by weight.
+1. **Listen across sentences.** The model uses the full multilingual conversation to connect quantities, ingredients and actions. The original transcript stays available for comparison.
+2. **Use the cook’s own measures.** A household bowl can be calibrated for a particular ingredient. The app does not assume that every katori holds the same weight.
+3. **Compare like with like.** For a reference-based estimate, the engine filters incompatible variants, methods, units and duplicates. It scales each eligible reference to the known batch and takes the arithmetic mean of the scaled quantities.
+4. **Keep the evidence visible.** An inference stays distinct from a confirmed amount. If the dish is unfamiliar, contextual suggestions may still be possible. Missing evidence can leave a question for the cook.
 
-The app can record dishes outside the catalog. Without a compatible reference or a reliable unit conversion, a measurement can remain unresolved. See the [measurement rules](docs/estimation.md) and [reference catalog](docs/catalog.md). Check source licenses before redistributing recipe data.
+In one verified test, **1 kg of carrots** and two compatible references produced a **175 g sugar estimate**. The app marked it inferred. In the screenshot sample, the cook described carrots in bowls without a calibrated weight, so the sugar remained unresolved. Both outcomes preserve what the cook actually said.
 
-## Run locally
+[Measurement rules](docs/estimation.md) · [Reference catalog and provenance](docs/catalog.md)
 
-The following PowerShell commands use Python 3.13, Node.js 25, npm and Git. The sample walkthrough needs no AWS account, Gemini key or Ollama installation.
+## Installation and Local Setup
 
-### Install once
+The following PowerShell commands use Git, Python 3.13, Node.js 25 and npm. The sample works without cloud credentials.
+
+### 1. Clone and install
 
 ```powershell
 git clone https://github.com/Divya2007-hub/AndaazSe.git
@@ -43,9 +115,7 @@ npm.cmd --prefix frontend ci
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-### Start the API
-
-Run from the repository root in the first terminal. These overrides select local processing for this terminal only.
+### 2. Start FastAPI in terminal one
 
 ```powershell
 $env:ANDAAZ_PROVIDER = "local"
@@ -53,68 +123,83 @@ $env:ANDAAZ_FINAL_PROVIDER = "local"
 .\.venv\Scripts\python.exe -m uvicorn backend.app.api.main:app --host 127.0.0.1 --port 8001 --no-access-log
 ```
 
-### Start the website
+### 3. Start Next.js in terminal two
 
-Open a second terminal in the repository root.
+From the repository root, run the following command.
 
 ```powershell
 npm.cmd --prefix frontend run dev
 ```
 
-Open [Andaaz Se](http://127.0.0.1:5173/) or check [API health](http://127.0.0.1:8001/health). Next.js forwards local API requests to FastAPI. Stop each server with Ctrl+C.
+Open [the local website](http://127.0.0.1:5173/) and check [API health](http://127.0.0.1:8001/health). The development server forwards requests under `/api` to FastAPI.
 
-## Try the demo
+### Optional cloud configuration
 
-Open the [recording studio](http://127.0.0.1:5173/studio), create a local account with a unique password of at least 15 characters and choose **New recording**. Under **Recording options & privacy**, choose **Try a sample recipe**. Select **Try the sample**, review the ingredients and save the recipe.
+Edit the ignored root `.env` using [.env.example](.env.example) as a starting point. Restart the backend in a **fresh terminal** without the local overrides above. Only configure the services you intend to use.
 
-The demo supplies sample transcript text. It exercises recipe extraction, arithmetic, storage and export. It does not test your microphone or Amazon Transcribe.
+```dotenv
+ANDAAZ_PROVIDER=gemini
+ANDAAZ_FINAL_PROVIDER=gemini
+ANDAAZ_MODEL=gemini-3.1-flash-lite
+ANDAAZ_FINAL_MODEL=gemini-3.1-flash-lite
+GEMINI_API_KEY=<your-server-side-key>
+AWS_PROFILE=<your-local-aws-profile>
+AWS_REGION=us-east-1
+S3_BUCKET_NAME=<your-approved-private-bucket>
+GOOGLE_CLIENT_ID=<your-web-client-id>
+GOOGLE_CLIENT_SECRET=<your-web-client-secret>
+```
 
-## Recording and editing
+Register `http://127.0.0.1:5173/api/auth/social/google/callback` for local Google sign-in. Use the same hostname throughout the flow.
 
-Pause and resume within one recording. The 15-minute limit counts active audio only. Pause closes the speech stream. Resume opens another stream and keeps previous audio in the recording. Use **My recordings** to delete a clip while keeping the recipe and transcript.
+**AWS access is project-specific.** The [Python cloud adapter](backend/app/integrations/cloud.py) and [streaming worker](backend/streaming/transcribe.mjs) check approved identities and storage destinations. A different AWS account needs its own reviewed policy and matching checks. Changing the bucket variable alone is insufficient.
 
-During review, select the ingredient artwork to edit a name, quantity, unit, photo or utensil. You can accept or reject suggested measurements. Personal calibrations are specific to a selected profile. Recipe and ingredient photos save immediately in your account. Save Recipe commits other edits to the cookbook. Downloads use the current review.
+## AWS Deployment
 
-See [social sign-in setup](docs/social-sign-in.md) to enable Google, GitHub or Microsoft.
+The live demo runs on one **ARM64 EC2 t4g.small** in Northern Virginia. Docker Compose runs Caddy and the FastAPI application. FastAPI serves the exported Next.js frontend and the API. Caddy redirects HTTP to HTTPS, manages the certificate and forwards secure WebSocket connections.
 
-## Real recording and model options
+- DuckDNS points to the host’s public IPv4 address. Update the record if that address changes after a stop and start.
+- An encrypted 16 GiB gp3 disk holds the persistent Docker volume mounted at `/data`. SQLite account and recipe data survive container replacement. The deployment uses a single host.
+- The EC2 runtime role supplies temporary AWS credentials for Transcribe and S3. A separate deployment role handles infrastructure and budgets. The server does not depend on a developer laptop or AWS CLI session.
+- The production Google callback is `https://andaazse.duckdns.org/api/auth/social/google/callback`.
 
-Configure the backend in an untracked `.env` file and restart it in a fresh terminal so the demo overrides no longer apply. Keep credentials out of frontend variables and Git.
+[ARM64 build and hosting notes](docs/hackathon-hosting.md) · [Deployment access](docs/deployment-access.md) · [Compose configuration](deploy/compose.yaml) · [Caddy configuration](deploy/Caddyfile)
 
-| Component | Purpose and configuration |
-| --- | --- |
-| Amazon Transcribe | Live speech recognition through the Node streaming worker. Configure AWS credentials and region on the server. Browser speech is an alternative where supported and may send audio to the browser vendor. |
-| Strands Agents | Coordinates recipe tools. Set `ANDAAZ_PROVIDER=ollama` for local model inference or `gemini` for hosted inference. Set `ANDAAZ_MODEL` to a model available to that provider. |
-| Final transcript review | With text consent and model processing enabled, `ANDAAZ_FINAL_PROVIDER=gemini` uses `GEMINI_API_KEY` and `ANDAAZ_FINAL_MODEL`. Set the final provider to `local` to skip hosted review. Local rules remain available if inference fails. |
-| Amazon S3 | Optional private audio storage with separate consent. Deleting recording media leaves recipe text and transcripts intact. |
-| SQLite | Stores accounts and recipe sessions locally. `ANDAAZ_DB` defaults to `andaaz.sqlite` in the example configuration. |
+## Testing
 
-For local Ollama, run `ollama list` and use `ollama pull llama3.2:latest` if the example model is missing. Visitors use the server's configured provider.
-
-**AWS setup is project-specific.** The example bucket and identity checks belong to the original environment. Review [the AWS guide](docs/aws-integration.md), [backend restrictions](backend/app/integrations/cloud.py) and [streaming worker](backend/streaming/transcribe.mjs) before connecting another account. Copying the example environment does not grant access.
-
-## Repository guide
-
-- [frontend](frontend) — Next.js, TypeScript, recording controls, audio worklet, review and PDF export.
-- [backend/app](backend/app) — FastAPI routes, WebSockets, Strands tools, recipe reconstruction and SQLite storage.
-- [backend/streaming](backend/streaming) — Amazon Transcribe streaming worker.
-- [backend/data](backend/data) — Reference measurements and fixtures.
-- [deploy](deploy) — Hosting configuration examples.
-
-## Verification
-
-Run from the repository root. Stop the Next.js development server before building.
+**205 automated tests passed** in the verified workspace on 19 December 2026. This count includes 203 backend tests and 2 frontend audio tests. Live checks are separate.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest backend/tests -q
 node --test frontend/tests/*.test.mjs
-npm.cmd --prefix frontend run build
 ```
 
-For optional integration checks, restart both servers first. The smoke and browser checks create local test accounts. The browser script requires Edge and Playwright on the Node search path, simulates microphone input and can invoke configured model services.
+| Check | Observed result |
+| --- | --- |
+| Public HTTPS and WebSockets | Homepage, studio, cookbook and health endpoint responded. The authenticated speech socket streamed audio through the public host. |
+| Amazon Transcribe Streaming | Real service, synthetic English audio. The final transcript was “Add 1 cup of rice and 2 cups of water.” The saved recipe displayed both quantities correctly. |
+| Amazon S3 | A temporary audio object was uploaded with AES-256 encryption, read back byte-for-byte and deleted. An independent check returned 404. |
+| Strands and Gemini | Live inference called recipe reconstruction, retrieval, arithmetic averaging, pending resolution and validation tools. The full conversation was reconciled with Gemini. |
+| Cookbook and PDF | A browser walkthrough opened the saved sample in the magazine, displayed the utensil editor and downloaded a one-page PDF. Password sign-in and recipe persistence were verified on the public host. |
+| Google OAuth | Local sign-in succeeded. Google accepted the production callback and reached its sign-in page. A completed production account session remains unverified. |
 
-```powershell
-.\.venv\Scripts\python.exe -m backend.tests.live_ollama
-.\.venv\Scripts\python.exe backend/tests/smoke.py
-node frontend/tests/audio-only.cjs
-```
+The public speech check used synthetic audio. Physical microphone capture in a real kitchen and live Hindi accuracy still need field verification.
+
+## Privacy and Security
+
+- Recording requires explicit consent. Saving original audio privately to S3 is a separate, optional choice. Users can delete a recording while keeping the recipe.
+- Cloud transcription sends audio to Amazon Transcribe. Browser speech may use the browser vendor’s service. Hosted recipe processing may send transcript text to Gemini.
+- Authenticated accounts use separate recipe workspaces. Production session cookies are secure and HTTP-only. Keep server secrets outside Git and the frontend bundle.
+- Public visitors do not need AWS credentials, a Gemini key or local AI software.
+
+## Limitations and Future Scope
+
+Background noise, overlapping voices and regional pronunciations can affect transcription. A missing calibration or a sparse reference set can leave measurements unresolved. Review estimates and cooking cues before sharing a recipe.
+
+The demo reserves streaming time against a configurable **50-minute monthly allowance shared across accounts**, separate from the 15-minute recording limit. A new stream may be declined if its reservation would exceed the allowance. AWS budget notifications do not stop spending.
+
+Future priorities include real-kitchen speech evaluation, broader licensed regional references and testing more household utensil calibrations.
+
+## Hackathon
+
+Built for the **AWS WeMakeDevs Winter Hackathon**.
