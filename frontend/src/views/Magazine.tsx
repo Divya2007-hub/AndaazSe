@@ -14,7 +14,8 @@ import {
   useMemo,
   type CSSProperties,
 } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { PublicHeart } from "../components/PublicHeart";
+import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeft,
@@ -858,6 +859,9 @@ function BookPages({
         >
           {hindi ? "विषय सूची" : "Contents"}
         </button>
+        {r && publicView && onRead && (
+          <PublicHeart key={r.session_id} id={r.session_id} hindi={hindi} />
+        )}
         <label className="bookLanguage">
           Language
           <select
@@ -1130,7 +1134,6 @@ export default function Magazine({
   change,
   update,
 }: Props) {
-  const navigate = useNavigate();
   const [selected, select] = useState<string>(),
     [pending, pick] = useState(""),
     [focus, setFocus] = useState(false);
@@ -1180,18 +1183,6 @@ export default function Magazine({
       ) : (
         <>
           <div className="bookSearchRow">
-            <button
-              className="bookBack"
-              aria-label="Back"
-              onClick={() =>
-                history.state?.idx > 0
-                  ? navigate(-1)
-                  : navigate("/", { replace: true })
-              }
-            >
-              <ArrowLeft size={19} />
-              <span>Back</span>
-            </button>
             <div
               className="zSearch"
               onBlur={(e) => {
@@ -1306,33 +1297,6 @@ export default function Magazine({
                 <span>✳</span>
               </h2>
               <div className="zFilters">
-                <label className="bookLanguage">
-                  Language
-                  <select
-                    aria-label="Magazine language"
-                    value={print?.language ?? "en"}
-                    disabled={!data?.length || message === "Translating…"}
-                    onChange={(e) => language(e.target.value)}
-                  >
-                    <option value="en">English</option>
-                    <option value="hi">हिन्दी</option>
-                  </select>
-                </label>
-                {message && (
-                  <span role="status">
-                    {message}
-                    {message.startsWith("Translation unavailable") && (
-                      <button onClick={() => language("en")}>
-                        Retry English
-                      </button>
-                    )}
-                  </span>
-                )}
-                {message === "Translating…" && (
-                  <button onClick={cancelTranslation}>
-                    Cancel translation
-                  </button>
-                )}
                 <select
                   aria-label="Category"
                   value={category}

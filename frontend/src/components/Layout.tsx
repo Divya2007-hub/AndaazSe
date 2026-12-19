@@ -6,7 +6,14 @@ import {
   useNavigate,
   useNavigationType,
 } from "react-router-dom";
-import { Menu, X, ArrowUpRight, BookOpen, ArrowLeft } from "lucide-react";
+import {
+  CircleUserRound,
+  Menu,
+  X,
+  ArrowUpRight,
+  BookOpen,
+  ArrowLeft,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Account, resetPrivateData } from "./Account";
 import { api } from "../services/api";
@@ -44,7 +51,13 @@ function PageControls() {
       return { keys: [...keys.slice(0, index + 1), key], index: index + 1 };
     });
   }, [key, action]);
-  if (pathname === "/" || pathname === "/cookbook") return null;
+  if (
+    pathname === "/" ||
+    pathname === "/cookbook" ||
+    pathname === "/discover" ||
+    pathname === "/profile"
+  )
+    return null;
   const parent = pathname.startsWith("/recipe/")
     ? "/cookbook"
     : pathname.startsWith("/studio/")
@@ -110,15 +123,9 @@ export function Layout() {
               Family Cookbook
             </NavLink>
             {user && (
-              <button
-                onClick={() =>
-                  api("/auth/logout", "POST")
-                    .then(resetPrivateData)
-                    .catch(() => alert("Logout failed. Retry."))
-                }
-              >
-                Sign out
-              </button>
+              <NavLink to="/profile">
+                <CircleUserRound size={18} /> Profile
+              </NavLink>
             )}
           </nav>
           {!location.pathname.startsWith("/studio") &&

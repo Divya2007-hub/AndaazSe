@@ -1,0 +1,96 @@
+.myProfile {
+  padding-block: clamp(28px, 5vw, 76px);
+}
+.profileIntro,
+.profileIntro a,
+.profileLists h2,
+.profileLists a,
+.profileLists span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.profileIntro {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #d6b994;
+  padding-bottom: 32px;
+}
+.profileIntro h1 {
+  font-size: clamp(32px, 4.5vw, 64px);
+  margin: 10px 0 0;
+  overflow-wrap: anywhere;
+}
+.profileIntro a {
+  padding: 14px 22px;
+  background: #596442;
+  color: #fff8e8;
+  border-radius: 16px;
+  font-weight: 600;
+}
+.profileIntro strong {
+  font: 600 32px var(--serif);
+}
+.profileLists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 24px;
+  margin: 32px 0;
+}
+.profileLists article {
+  background: #fffdf7;
+  border: 1px solid #e4cead;
+  border-radius: 24px;
+  padding: clamp(20px, 3vw, 36px);
+}
+.profileLists h2 {
+  font-size: clamp(24px, 2.3vw, 34px);
+  margin: 0;
+}
+.profileLists p,
+.profileLists small {
+  font:
+    400 15px/1.5 "DM Sans Variable",
+    sans-serif;
+  color: #745b47;
+  display: block;
+}
+.profileLists a {
+  min-height: 74px;
+  border-top: 1px solid #ebdcc8;
+  overflow-wrap: anywhere;
+  justify-content: space-between;
+}
+.profileLists a > strong {
+  flex: 1;
+}
+.profileLists svg,
+.profileLists b,
+.profileLists span,
+.profileLists a:hover,
+.emptyShelf a {
+  color: #af4323;
+}
+.profileLists svg {
+  flex: none;
+}
+.emptyShelf {
+  margin-top: 24px;
+  padding: 20px;
+  background: #f8f2e7;
+  border-radius: 16px;
+}
+.emptyShelf a {
+  justify-content: flex-start;
+  min-height: 36px;
+  margin-top: 10px;
+  border: 0;
+  font-weight: bold;
+}
+.zine .zRail .publicHeart {
+  display: inline-flex;
+  align-items: center;
+  font-size: 14px;
+  gap: 5px;
+  color: #a83320;
+}

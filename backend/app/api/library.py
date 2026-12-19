@@ -42,6 +42,9 @@ def install(app, connection, directory, owner):
           owner TEXT PRIMARY KEY, slug TEXT UNIQUE, design TEXT, updated INTEGER);
         CREATE TABLE IF NOT EXISTS publications (
           slug TEXT, source TEXT, id TEXT UNIQUE, recipe TEXT, PRIMARY KEY(slug,source));
+        CREATE TABLE IF NOT EXISTS recipe_hearts (
+          recipe TEXT, reader TEXT, PRIMARY KEY(recipe, reader));
+        CREATE INDEX IF NOT EXISTS hearts_by_reader ON recipe_hearts(reader);
         CREATE TABLE IF NOT EXISTS readership (
           id TEXT, visitor TEXT, seen INTEGER, PRIMARY KEY(id, visitor));
         """)
@@ -59,6 +62,55 @@ def install(app, connection, directory, owner):
         slug, design = row
         selected = [x[0] for x in db.execute("SELECT source FROM publications WHERE slug=?", (slug,))]
         return dict(json.loads(design), slug=slug, selected=selected)
+
+    @app.get("/library/profile")
+    def profile(request: Request):
+        uid = account(request)
+        with connection() as db:
+            top = [
+                dict(id=sid, title=json.loads(recipe)["title"], count=count)
+                for sid, recipe, count in db.execute("""
+                    SELECT p.source,p.recipe,count(*) AS n
+                    FROM publications p JOIN books b USING(slug)
+                    JOIN recipe_hearts h ON h.recipe=p.id
+                    WHERE b.owner=? AND h.reader!=b.owner
+                    GROUP BY p.id ORDER BY n DESC,p.rowid ASC
+                """, (uid,))
+            ]
+            favorites = [
+                dict(id=key, slug=slug, title=json.loads(recipe)["title"],
+                     author=json.loads(design)["author"])
+                for key, slug, recipe, design in db.execute("""
+                    SELECT p.id,p.slug,p.recipe,b.design FROM recipe_hearts h
+                    JOIN publications p ON h.recipe=p.id JOIN books b USING(slug)
+                    WHERE h.reader=? ORDER BY h.rowid DESC
+                """, (uid,))
+            ]
+            return dict(top=top, favorites=favorites)
+
+    @app.api_route("/library/favorite/{key}", methods=["GET", "PUT", "DELETE"])
+    def favorite(key: str, request: Request):
+        user = owner(request.state.token)
+        uid = user[0] if user else None
+        with connection() as db, db:
+            if request.method != "GET":
+                if not uid:
+                    raise HTTPException(401, "Sign in to save favorites")
+                db.execute("BEGIN IMMEDIATE")
+            row = db.execute("""SELECT b.owner FROM publications p
+                JOIN books b USING(slug) WHERE p.id=?""", (key,)).fetchone()
+            if not row:
+                raise HTTPException(404, "Recipe no longer public")
+            if request.method != "GET" and row[0] == uid:
+                raise HTTPException(403, "Use your family cookbook for your own recipes")
+            if request.method == "PUT":
+                db.execute("INSERT OR IGNORE INTO recipe_hearts VALUES(?,?)", (key, uid))
+            elif request.method == "DELETE":
+                db.execute("DELETE FROM recipe_hearts WHERE recipe=? AND reader=?", (key, uid))
+            count, saved = db.execute(
+                "SELECT count(*),max(reader=?) FROM recipe_hearts WHERE recipe=?", (uid, key)
+            ).fetchone()
+            return dict(count=count, saved=bool(saved), mine=row[0] == uid, signed_in=bool(uid))
 
     @app.get("/library/mine")
     def mine(request: Request):
@@ -82,6 +134,7 @@ def install(app, connection, directory, owner):
             for sid, key in old.items():
                 if sid not in selected:
                     db.execute("DELETE FROM readership WHERE id=?", (key,))
+                    db.execute("DELETE FROM recipe_hearts WHERE recipe=?", (key,))
                     db.execute("DELETE FROM publications WHERE id=?", (key,))
             if selected:
                 path = directory / (uid + ".sqlite")

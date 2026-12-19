@@ -12,6 +12,7 @@ import "@fontsource-variable/fraunces/wght-italic.css";
 import "@fontsource-variable/dm-sans";
 
 import { Layout } from "./components/Layout";
+import Profile from "./views/Profile";
 import Discover from "./views/Discover";
 import Home from "./views/Home";
 import Studio, { Begin } from "./views/Studio";
@@ -25,6 +26,7 @@ export default function Kitchen() {
           <Route path="studio" element={<Begin />} />
           <Route path="studio/:id" element={<Studio />} />
           <Route path="review/:id" element={<Studio review />} />
+          <Route path="profile" element={<Profile />} />
           <Route path="discover" element={<Discover />} />
           <Route path="cookbook" element={<Cookbook />} />
           <Route path="recipe/:id" element={<Viewer />} />

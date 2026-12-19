@@ -883,28 +883,13 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  width: min(92%, 800px);
+  width: min(92%, 670px);
   margin: 0 auto 34px;
 }
 .bookSearchRow .zSearch {
   flex: 1;
   min-width: 0;
   margin: 0;
-}
-.zine .bookBack {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #fffdf2;
-  border: 2px solid #241a1c;
-  border-radius: 40px;
-  height: 60px;
-  padding: 0 20px;
-  font-weight: 700;
-  box-shadow: 3px 4px #241a1c;
-}
-.zine .bookBack:hover {
-  background: #ffdf43;
 }
 .zine .zEntry button:first-child,
 .zFlip .zText.zToc button {
@@ -940,17 +925,6 @@
   width: auto;
 }
 @media (max-width: 600px) {
-  .bookSearchRow {
-    gap: 10px;
-  }
-  .zine .bookBack {
-    width: 48px;
-    height: 48px;
-    padding: 0;
-  }
-  .bookBack span {
-    display: none;
-  }
   .zSearch input {
     font-size: 14px;
   }

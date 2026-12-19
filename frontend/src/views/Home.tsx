@@ -7,7 +7,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { ShelfPreview, ChaiExample } from "./HomeFeatures";
-import { Start } from "../components/Layout";
+
 export default function Home() {
   return (
     <>
@@ -31,8 +31,7 @@ export default function Home() {
               cooking instructions into recipes anyone can follow.
             </p>
             <div className="actions">
-              <Start />
-              <Link className="btn outline" to="/cookbook">
+              <Link className="btn" to="/cookbook">
                 <BookOpen size={18} />
                 Explore Cookbook
               </Link>
