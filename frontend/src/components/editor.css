@@ -257,3 +257,56 @@
 .zIngredient .foodCutout {
   padding: 3px;
 }
+
+.recipePage .recipeBody > details,
+.recipePage .intelligence details,
+.recipePage details.fold,
+.recipePage .recipeBody > .line {
+  border: 1px solid #ddcdb4;
+  background: #fffaf2;
+  border-radius: 18px;
+  padding: 16px 20px;
+  margin: 16px 0;
+}
+.recipePage .recipeBody > details[open],
+.recipePage .intelligence details[open] {
+  background: #f7f6ec;
+  border-color: #c5caa9;
+}
+.recipePage details > summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: #69402a;
+}
+.recipePage .recipeBody > h3:not(:first-of-type) {
+  border-top: 1px solid #e3d3bb;
+  padding-top: 26px;
+  margin-top: 32px;
+}
+.recipePage .ingredientList .extraPart {
+  background: #f4f3e7;
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin: 4px 0 14px;
+  border: 0;
+}
+.extraPart .ingredientNode > button > :not(span),
+.extraPart .ingredientNode > button .kArt,
+.extraPart .ingredientNode:before {
+  display: none;
+}
+.extraPart .ingredientNode > button {
+  height: auto;
+  min-height: 36px;
+  color: #55603e;
+  text-decoration: underline;
+}
+.extraTag {
+  color: #596442;
+  font-weight: bold;
+}
+.recipePage .illustratedRow .measure {
+  white-space: normal;
+  max-width: min(29vw, 240px);
+  overflow-wrap: anywhere;
+}

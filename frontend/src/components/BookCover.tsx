@@ -15,6 +15,14 @@ const covers = [
   "chaat",
   "feast",
 ];
+const editions = [
+  ["Chai at dusk", "ink", "chai"],
+  ["Garden table", "olive", "poha"],
+  ["Spice market", "clay", "chaat"],
+  ["Sweet memories", "rose", "halwa"],
+  ["Sunday feast", "berry", "feast"],
+  ["Golden hour", "saffron", "dal"],
+];
 const colors = ["clay", "olive", "berry", "ink", "saffron", "rose"];
 export type Design = {
   title: string;
@@ -39,7 +47,7 @@ export function BookCover({
   eager?: boolean;
 }) {
   return (
-    <span className={"libCover " + book.color}>
+    <span className={"libCover " + book.color + " edition-" + book.cover}>
       <span className="libImprint">
         ANDAAZ SE <span>✳</span> COOKBOOKS
       </span>
@@ -66,12 +74,14 @@ export function BookCover({
 }
 export function useBook() {
   const [book, set] = useState<Settings | null>();
+  const [loading, wait] = useState(true);
   useEffect(() => {
     api<Settings | null>("/library/mine")
       .then(set)
-      .catch(() => set(undefined));
+      .catch(() => set(undefined))
+      .finally(() => wait(false));
   }, []);
-  return { book, set };
+  return { book, set, loading };
 }
 export function Customize({
   book,
@@ -169,6 +179,28 @@ export function Customize({
                     onChange={(e) => edit({ ...draft, author: e.target.value })}
                   />
                 </label>
+                <div className="editions">
+                  <h4>Premium covers</h4>
+                  <div>
+                    {editions.map(([title, color, cover]) => (
+                      <button
+                        type="button"
+                        key={title}
+                        aria-label={title}
+                        aria-pressed={
+                          draft.color === color && draft.cover === cover
+                        }
+                        onClick={() => edit({ ...draft, color, cover })}
+                      >
+                        <BookCover
+                          eager
+                          book={{ ...draft, title, color, cover }}
+                        />
+                        {title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <fieldset>
                   <legend>Cover colour</legend>
                   {colors.map((color) => (

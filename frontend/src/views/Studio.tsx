@@ -6,7 +6,6 @@ import {
   PhotoPicker,
   projectRecipe,
 } from "../components/VisualEditor";
-import { Export } from "../components/Export";
 import { useEffect, useState, useRef } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { Undo2, Pencil, Mic, BookmarkCheck } from "lucide-react";
@@ -159,7 +158,7 @@ function Session({ id, review }: { id: string; review: boolean }) {
   };
   const projected = projectRecipe(s, { ...meta, photos });
   const displayed = review ? projected : s;
-  const node = (i: number) => {
+  const node = (i: number, compact = false) => {
     const batch = s.estimation.batch!;
     const accepted = batch.optional
       .map((_, n) => 500 + n)
@@ -170,6 +169,7 @@ function Session({ id, review }: { id: string; review: boolean }) {
       i >= 500 || i < batch.items.length ? i : accepted[i - batch.items.length];
     return (
       <IngredientNode
+        compact={compact}
         index={i}
         r={projected}
         base={s}
@@ -235,7 +235,7 @@ function Session({ id, review }: { id: string; review: boolean }) {
             <Pencil size={18} />
             Edit Recipe
           </button>
-          <Export compact r={projected} />
+          <small className="block">Save your recipe to download the PDF.</small>
         </Heading>
       ) : s.complete ? (
         <div className="studioStatus">

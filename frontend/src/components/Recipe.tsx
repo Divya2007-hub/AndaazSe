@@ -1,4 +1,11 @@
-import { localDish } from "./foodCatalog";
+import {
+  localDish,
+  baseName,
+  printAmount,
+  ingredientGroups,
+  bilingual,
+  recipeLocale,
+} from "./foodCatalog";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BookOpen,
@@ -154,7 +161,7 @@ export function Ingredients({
   onEdit,
 }: {
   s: State;
-  visual?: (index: number) => ReactNode;
+  visual?: (index: number, extra?: boolean) => ReactNode;
   optionalVisual?: (name: string) => ReactNode;
   correct?: (id: string, data: object) => void;
   onEdit?: (e: Entry) => void;
@@ -164,6 +171,7 @@ export function Ingredients({
   const v = s.estimation.variables?.find((v) => v.id === pick);
   const variables = s.estimation.variables || [];
   const target = info ? s.estimation.ledger[info]?.reference : undefined;
+  const locale = recipeLocale(s);
   function row(
     key: string,
     name: string,
@@ -174,29 +182,40 @@ export function Ingredients({
     edit?: () => void,
     note = "",
     index = -1,
+    extra = false,
   ) {
     const item = s.estimation.batch?.items[index];
     const ref = s.estimation.ledger[name]?.reference;
     return (
       <li
         key={key}
-        className={visual && index >= 0 ? "illustratedRow" : undefined}
+        className={
+          (visual && index >= 0 ? "illustratedRow " : "") +
+          (extra ? "extraPart" : "")
+        }
       >
         {visual &&
           index >= 0 &&
-          (index === 500 ? optionalVisual?.(name) : visual(index))}
+          (index === 500 ? optionalVisual?.(name) : visual(index, extra))}
         <span className="ingredientName">
-          {!visual && s.complete && !(s as Recipe).photos?.["i" + index] && (
-            <KitchenArt name={name} category={item?.category} />
-          )}
-          {!visual && index >= 0 && (s as Recipe).photos?.["i" + index] && (
-            <img
-              className="kArt"
-              src={photoUrl(s as Recipe, "i" + index)}
-              alt=""
-            />
-          )}
-          {name || "Ingredient"}
+          {!extra &&
+            !visual &&
+            s.complete &&
+            !(s as Recipe).photos?.["i" + index] && (
+              <KitchenArt name={name} category={item?.category} />
+            )}
+          {!extra &&
+            !visual &&
+            index >= 0 &&
+            (s as Recipe).photos?.["i" + index] && (
+              <img
+                className="kArt"
+                src={photoUrl(s as Recipe, "i" + index)}
+                alt=""
+              />
+            )}
+          {extra && <small className="extraTag">+ Extra </small>}
+          {bilingual(extra ? baseName(name) : name || "Ingredient", locale)}
           {item && (
             <small
               className="block font-normal"
@@ -219,10 +238,12 @@ export function Ingredients({
             )}
         </span>
         <div className="measure">
-          {amount(q, u, item?.upper) ||
+          {bilingual(amount(q, u, item?.upper), locale, true) ||
             (/to taste|स्वाद अनुसार|स्वादानुसार|as required/i.test(phrase)
               ? "Adjust to taste"
-              : "Quantity needed")}
+              : extra && item
+                ? printAmount(item, locale)
+                : "Quantity needed")}
           {suggested && <span className="suggested">Suggested</span>}
         </div>
         {ref && (
@@ -256,30 +277,36 @@ export function Ingredients({
       <h3>Ingredients</h3>
       <ul className="ingredientList">
         {s.estimation.batch ? (
-          s.estimation.batch.items.map((item, index) => {
-            const edits = item.recorded.flatMap(entries);
-            const direction = variables.find(
-              (v) => v.scope === "direction" && item.ids.includes(v.id),
-            );
-            return row(
-              item.ingredient + index,
-              item.ingredient,
-              item.quantity,
-              item.unit,
-              item.estimated,
-              item.phrase,
-              !item.decision && onEdit && edits.length
-                ? () =>
-                    edits.length === 1
-                      ? onEdit(edits[0])
-                      : pickGroup(item.recorded[0])
-                : !item.decision && correct && direction
-                  ? () => choose(direction.id)
-                  : undefined,
-              item.note,
-              index,
-            );
-          })
+          ingredientGroups(s.estimation.batch.items).flatMap((group) =>
+            group.map((index, pos) => {
+              const item = s.estimation.batch!.items[index];
+              const edits = item.recorded.flatMap(entries);
+              const direction = variables.find(
+                (v) => v.scope === "direction" && item.ids.includes(v.id),
+              );
+              return row(
+                item.ingredient + index,
+                item.ingredient,
+                item.quantity,
+                item.unit,
+                item.estimated,
+                item.phrase,
+                !item.decision && onEdit && edits.length
+                  ? () =>
+                      edits.length === 1
+                        ? onEdit(edits[0])
+                        : pickGroup(item.recorded[0])
+                  : !item.decision && correct && direction
+                    ? () => choose(direction.id)
+                    : undefined,
+                pos && !item.quantity && /enter|not specified/i.test(item.note)
+                  ? ""
+                  : item.note,
+                index,
+                pos > 0,
+              );
+            }),
+          )
         ) : (
           <>
             {s.ingredients.map((i) => {

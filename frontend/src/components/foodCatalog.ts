@@ -228,9 +228,11 @@ function normalize(name: string) {
     .replace(/\s+/g, " ")
     .trim();
 }
+const translations = new Map<string, string[]>();
 const images = new Map<string, string>();
 for (const row of catalog) {
   const names = row.split("|");
+  translations.set(names[0], names);
   for (const name of names) images.set(normalize(name), names[0]);
 }
 
@@ -264,4 +266,104 @@ const dishes: [string, RegExp][] = [
 export function localDish(name: string) {
   const key = normalize(name);
   return dishes.find(([, pattern]) => pattern.test(key))?.[0];
+}
+type Part = { ingredient: string; role?: string; phrase?: string };
+export const baseName = (name: string) =>
+  name
+    .trim()
+    .replace(
+      /^(extra|additional|optional|more|अतिरिक्त|थोड़ा और|और|વધારાનું)\s+/i,
+      "",
+    )
+    .replace(/\s+\(?(optional|extra|if needed)\)?$/i, "");
+export function ingredientGroups(items: Part[]) {
+  const groups = new Map<number, number[]>();
+  const keys = items.map((i) =>
+    normalize(baseName(i.ingredient)).replace(/^(doodh|dudh|दूध|દૂધ)$/, "milk"),
+  );
+  const extra = (i: Part) =>
+    i.role === "conditional" ||
+    i.role === "optional" ||
+    baseName(i.ingredient) !== i.ingredient.trim();
+  items.forEach((item, n) => {
+    const parent = extra(item)
+      ? items.findIndex(
+          (candidate, j) => keys[n] === keys[j] && !extra(candidate),
+        )
+      : -1;
+    const key = parent < 0 ? n : parent;
+    if (!groups.has(key)) groups.set(key, [key]);
+    if (parent >= 0) groups.get(key)!.push(n);
+  });
+  return Array.from(groups.values());
+}
+const hi = /[\u0900-\u097f]/,
+  gu = /[\u0a80-\u0aff]/;
+export function recipeLocale(s: {
+  recording_language?: string;
+  history?: { transcript: string }[];
+}) {
+  const code = s.recording_language?.split("-")[0];
+  if (code && code !== "multi") return code;
+  const text = s.history?.map((h) => h.transcript).join(" ") || "";
+  return hi.test(text) ? "hi" : gu.test(text) ? "gu" : "en";
+}
+const units: Record<string, string[]> = {
+  cup: ["कप", "કપ"],
+  bowl: ["कटोरी", "વાટકી"],
+  spoon: ["चम्मच", "ચમચી"],
+  piece: ["टुकड़ा", "ટુકડો"],
+  handful: ["मुट्ठी", "મુઠ્ઠી"],
+  pinch: ["चुटकी", "ચપટી"],
+  tsp: ["छोटी चम्मच", "નાની ચમચી"],
+  tbsp: ["बड़ी चम्मच", "મોટી ચમચી"],
+  g: ["ग्राम", "ગ્રામ"],
+  kg: ["किलो", "કિલો"],
+  ml: ["मिलीलीटर", "મિલીલીટર"],
+  l: ["लीटर", "લિટર"],
+  teaspoon: ["छोटी चम्मच", "નાની ચમચી"],
+  tablespoon: ["बड़ी चम्मच", "મોટી ચમચી"],
+};
+const guNames: Record<string, string> = {
+  "tea-leaves": "ચાની પત્તી",
+  cardamom: "એલચી",
+  cloves: "લવિંગ",
+  cinnamon: "તજ",
+  "black-pepper": "કાળા મરી",
+  rice: "ચોખા",
+};
+export function bilingual(text: string, locale: string, measure = false) {
+  if (locale !== "hi" && locale !== "gu") return text;
+  const hindi = locale === "hi";
+  if (measure) {
+    const translated = text.replace(
+      /[a-z]+$/i,
+      (u) => units[u.toLowerCase().replace(/s$/, "")]?.[hindi ? 0 : 1] || u,
+    );
+    return translated === text ? text : translated + " (" + text + ")";
+  }
+  const slug = ingredientImage(text)?.split("/").pop()?.replace(".webp", "");
+  if (!slug) return text;
+  const local =
+    translations.get(slug)?.find((n) => (hindi ? hi : gu).test(n)) ||
+    (!hindi && guNames[slug]);
+  if (!local) return text;
+  const english =
+    hi.test(text) || gu.test(text) ? slug.replaceAll("-", " ") : text;
+  return local + " (" + english + ")";
+}
+export function printAmount(item: Part, locale = "en") {
+  const phrase = (en: string, hi: string, gu: string) =>
+    locale === "hi"
+      ? hi + " (" + en + ")"
+      : locale === "gu"
+        ? gu + " (" + en + ")"
+        : en;
+  if (/थोड़|thod[ai]|thora|slightly|a little|थोड़|થોડ/i.test(item.phrase || ""))
+    return phrase("A little", "थोड़ा सा", "થોડું");
+  if (/to taste|स्वादानुसार/i.test(item.phrase || ""))
+    return phrase("To taste", "स्वादानुसार", "સ્વાદ મુજબ");
+  return item.role === "conditional"
+    ? phrase("As needed", "आवश्यकतानुसार", "જરૂર મુજબ")
+    : "Amount unspecified";
 }

@@ -46,4 +46,12 @@ class Store:
             if state["complete"]:
                 state["reconciliation"] = reconstruction_tool(db, sid, state)()
                 state.pop("conversation", None)
+                if db.execute("SELECT 1 FROM sqlite_master WHERE name='segment_details'").fetchone():
+                    language = db.execute(
+                        """SELECT d.language FROM segments s JOIN segment_details d ON d.id=s.id
+                           WHERE s.session=? AND d.language IS NOT NULL
+                           GROUP BY d.language ORDER BY SUM(length(s.text)) DESC LIMIT 1""", key
+                    ).fetchone()
+                    if language:
+                        state["recording_language"] = language[0]
             return state

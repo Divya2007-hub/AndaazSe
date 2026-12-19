@@ -29,6 +29,7 @@ export type Proposal = {
   segment_ids: string[];
 };
 export type State = {
+  recording_language?: string;
   reconciliation?: {
     overview?: Partial<Recipe>;
     questions?: string[];

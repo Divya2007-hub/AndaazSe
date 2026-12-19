@@ -1,4 +1,5 @@
 import "@fontsource/noto-sans-devanagari/devanagari-400.css";
+import { bilingual, recipeLocale, printAmount } from "./foodCatalog";
 import { Download, Share2 } from "lucide-react";
 import { amount, photoUrl } from "./Recipe";
 import { useState } from "react";
@@ -205,15 +206,19 @@ async function pdf(r: Recipe) {
       if (section[0] === "Ingredients" && i && r.estimation.batch) {
         const item = r.estimation.batch.items[i - 1];
         const cols = [
-          item.ingredient +
+          bilingual(item.ingredient, recipeLocale(r)) +
             (item.role && item.role !== "required"
               ? " (" + item.role + ")"
               : ""),
-          amount(item.quantity, item.unit, item.upper) || "—",
+          bilingual(
+            amount(item.quantity, item.unit, item.upper),
+            recipeLocale(r),
+            true,
+          ) || printAmount(item, recipeLocale(r)),
           item.estimated
             ? "AI suggestion"
             : !item.quantity
-              ? "Needs confirmation"
+              ? ""
               : item.decision
                 ? "User confirmed"
                 : item.spoken_quantity
@@ -235,7 +240,15 @@ async function pdf(r: Recipe) {
         }
         const widths = [370, 240, 355];
         const cells = cols.map((text, n) => wrap(text, widths[n]));
-        const note = wrap(item.note || "", 1000);
+        const note = wrap(
+          item.quantity &&
+            !/enter|calibrate|before saving|confirm|measure needed/i.test(
+              item.note,
+            )
+            ? item.note || ""
+            : "",
+          1000,
+        );
         const height = Math.max(...cells.map((cell) => cell.length)) * 46;
         if (y + height + note.length * 41 > 1570) {
           write();

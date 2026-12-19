@@ -164,6 +164,7 @@ export function PhotoPicker({
 }
 
 export function IngredientNode({
+  compact,
   r,
   index,
   base,
@@ -172,6 +173,7 @@ export function IngredientNode({
   refresh,
 }: {
   r: Recipe;
+  compact?: boolean;
   index: number;
   base: State;
   apply: (c?: Change) => void;
@@ -235,8 +237,8 @@ export function IngredientNode({
         aria-label={"Adjust " + item.ingredient}
         onClick={() => show(true)}
       >
-        {art}
-        <span>{label}</span>
+        {!compact && art}
+        <span>{compact ? "Edit extra" : label}</span>
       </button>
       {item.estimated && !item.upper && (
         <div className="decide">

@@ -545,3 +545,56 @@ dialog:has(.libForm) {
     margin: 24px 0 15px;
   }
 }
+
+.libDesign > div {
+  min-width: 0;
+}
+.editions {
+  margin: 16px 0;
+}
+.editions h4 {
+  margin: 0 0 8px;
+}
+.editions > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.libForm .editions button {
+  display: block;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 11px;
+}
+.libForm .editions button[aria-pressed="true"] {
+  background: #f7ead5;
+  border-color: #ab4828;
+}
+.editions .libCover {
+  margin: 0 0 6px;
+  box-shadow: 0 3px 5px #48230a29;
+  transition: transform 0.2s;
+}
+.editions button:hover .libCover {
+  transform: translateY(-3px);
+}
+.libCover.edition-chai img {
+  border-radius: 50% 50% 5% 5%;
+  outline: 1px solid currentColor;
+  outline-offset: 1.2cqw;
+}
+.libCover.edition-chaat img {
+  border-radius: 12% 42% 12% 42%;
+}
+.libCover.edition-feast img {
+  border-radius: 0;
+  outline: 3px double currentColor;
+  outline-offset: 1cqw;
+}
+.libCover.edition-dal img {
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1cqw var(--cover),
+    0 0 0 1.4cqw currentColor;
+}

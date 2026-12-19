@@ -29,6 +29,12 @@ import Flip from "react-pageflip";
 import { FoodImage } from "../components/FoodImage";
 import { KitchenArt } from "../components/KitchenArt";
 import { photoUrl } from "../components/Recipe";
+import {
+  ingredientGroups,
+  bilingual,
+  recipeLocale,
+  printAmount,
+} from "../components/foodCatalog";
 import { sections, Export } from "../components/Export";
 import { Start } from "../components/Layout";
 import { api } from "../services/api";
@@ -191,18 +197,22 @@ function rows(r: Recipe): Row[] {
     ...unknown.map((v) => ({ ...empty, ingredient: v.ingredient || v.phrase })),
   ];
 }
-function label(i: Row) {
+function label(i: Row, locale = "en") {
   return [
-    [i.quantity, i.upper].filter(Boolean).join("–") +
-      (i.quantity && i.unit
-        ? " " +
-          (Number(i.upper ?? i.quantity) > 1 &&
-          /^(cup|piece|packet|bowl)$/.test(i.unit)
-            ? i.unit + "s"
-            : i.unit)
-        : ""),
+    bilingual(
+      [i.quantity, i.upper].filter(Boolean).join("–") +
+        (i.quantity && i.unit
+          ? " " +
+            (Number(i.upper ?? i.quantity) > 1 &&
+            /^(cup|piece|packet|bowl)$/.test(i.unit)
+              ? i.unit + "s"
+              : i.unit)
+          : ""),
+      locale,
+      true,
+    ),
     !i.quantity
-      ? "Quantity needed"
+      ? printAmount(i, locale)
       : i.estimated
         ? "AI suggestion"
         : i.decision === "accepted"
@@ -278,13 +288,16 @@ function paginate(
   if (t(r.title).length > 32 || info[0].map(t).join(" ").length > 88)
     paragraph(info[0].map(t).join(" · "));
   const items = rows(r);
-  items.forEach((item, index) => {
+  const locale = t === original ? recipeLocale(r) : "en";
+  ingredientGroups(items).forEach(([index, ...extras]) => {
+    const item = items[index];
+    const name = bilingual(t(item.ingredient), locale);
     ctx.font = 'bold 17px "DM Sans Variable",sans-serif';
     const height = Math.max(
       62,
       24 *
-        (lines(t(item.ingredient), w - 144).length +
-          lines(t(label(item)), w - 144).length) +
+        (lines(name, w - 144).length +
+          lines(t(label(item, locale)), w - 144).length) +
         14,
     );
     if (!index) {
@@ -295,12 +308,22 @@ function paginate(
     add(
       {
         item,
-        text: t(item.ingredient),
+        text: name,
         slot: "i" + (index < count ? index : 500 + index - count),
       },
       height,
     );
-    if (item.note && (item.quantity || item.note !== "Quantity needed"))
+    for (const n of extras) {
+      const extra = items[n];
+      paragraph(
+        "+ Extra " + t(extra.ingredient) + " · " + t(label(extra, locale)),
+      );
+    }
+    if (
+      item.quantity &&
+      item.note &&
+      !/enter|calibrate|before saving/i.test(item.note)
+    )
       paragraph(t(item.note));
   });
   for (const [heading, ...body] of info.slice(1)) {
@@ -728,7 +751,11 @@ export function Reader({
                   <Art r={r} slot={b.slot} item={b.item} />
                   <div>
                     <strong>{b.text}</strong>
-                    <span>{t(label(b.item))}</span>
+                    <span>
+                      {t(
+                        label(b.item, t === original ? recipeLocale(r) : "en"),
+                      )}
+                    </span>
                   </div>
                 </div>
               ) : b.heading ? (
@@ -979,7 +1006,7 @@ export default function Magazine({
     request.current?.abort();
     status("");
   }
-  const { book, set } = useBook();
+  const { book, set, loading } = useBook();
   const print = translation;
   async function language(value: string) {
     if (!data) return;
@@ -1016,6 +1043,12 @@ export default function Magazine({
     );
     return () => clearTimeout(t);
   }, [pending, data, reduced, message]);
+  if (loading)
+    return (
+      <p className="wrap" role="status">
+        Opening your cookbook…
+      </p>
+    );
   return (
     <section className="zine">
       <h1 className="sr-only">Family Cookbook</h1>
@@ -1118,7 +1151,7 @@ export default function Magazine({
               }}
               onPointerLeave={(e) => (e.currentTarget.style.transform = "")}
             >
-              {book ? <BookCover book={book} /> : <Jacket />}
+              {book ? <BookCover eager book={book} /> : <Jacket />}
             </button>
             <div className="zIndex">
               <div className="zKicker">
