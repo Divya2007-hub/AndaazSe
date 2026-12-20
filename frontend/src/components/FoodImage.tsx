@@ -107,13 +107,16 @@ const symbols: Record<string, string> = {
   beans: "🫘",
   corn: "🌽",
 };
-// Public readers have no authenticated photo lookup. Never send them to a
-// private endpoint or trigger the account-expiry reload on an unfamiliar dish.
+// Public and circle readers only query the bundled collection.
 export const LocalIllustrations = createContext(false);
 function usePhoto(name: string, dish: boolean) {
   const localOnly = useContext(LocalIllustrations);
-  if (localOnly) name = "";
-  const key = "/food-image?dish=" + dish + "&name=" + encodeURIComponent(name);
+  const key =
+    (localOnly ? "/library" : "") +
+    "/food-image?dish=" +
+    dish +
+    "&name=" +
+    encodeURIComponent(name);
   const [result, set] = useState<{ key: string; data: Credit }>();
   useEffect(() => {
     let active = true;

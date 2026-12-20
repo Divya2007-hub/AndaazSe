@@ -24,3 +24,4 @@ client_secret*.json
 *.env
 !*.env.example
 output/pdf/
+!backend/data/food-photos.db

@@ -8,6 +8,7 @@
 !backend/streaming/**
 !backend/data/
 !backend/data/references.json
+!backend/data/food-photos.db
 !backend/requirements.txt
 **/node_modules
 **/dist

@@ -1,4 +1,4 @@
-import { LocalIllustrations } from "../components/FoodImage";
+import { FoodImage, LocalIllustrations } from "../components/FoodImage";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -358,9 +358,13 @@ export default function Discover() {
                       {photo ? (
                         <img src={"/" + photo + ".webp"} alt="" />
                       ) : (
-                        <span className="libMini">
-                          <BookCover book={book} />
-                        </span>
+                        <LocalIllustrations.Provider value={true}>
+                          <FoodImage name={dish.title} dish>
+                            <span className="libMini">
+                              <BookCover book={book} />
+                            </span>
+                          </FoodImage>
+                        </LocalIllustrations.Provider>
                       )}
                       <span>
                         <b>{dish.title}</b>

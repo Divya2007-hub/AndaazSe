@@ -21,7 +21,7 @@ COPY --from=build /build/frontend/out frontend/dist/
 COPY --from=build /build/worker/node_modules backend/streaming/node_modules/
 COPY backend/streaming/transcribe.mjs backend/streaming/
 COPY backend/app backend/app/
-COPY backend/data/references.json backend/data/
+COPY backend/data/references.json backend/data/food-photos.db backend/data/
 USER cook
 RUN node --version && python -m pip check
 VOLUME ["/data"]

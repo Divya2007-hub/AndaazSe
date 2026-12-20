@@ -186,7 +186,36 @@ def licensed_image(client, file, dish):
 
 
 
+CATALOG = Path(__file__).resolve().parents[2] / "data" / "food-photos.db"
+
+
+def bundled(name, dish):
+    """Read only the shipped Commons collection, never a user's stored photos."""
+    if not 1 <= len(name) <= 120 or not CATALOG.is_file():
+        return {}
+    term = " ".join(name.casefold().replace("-", " ").split())
+    candidates = [term]
+    if not dish:
+        plain = re.sub(
+            r"^(?:(?:fresh|chopped|diced|sliced|grated|finely|ripe|frozen|peeled) )+",
+            "", term,
+        )
+        candidates.extend([plain, canonical(plain)])
+    with closing(sqlite3.connect(CATALOG.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+        for key in dict.fromkeys(candidates):
+            row = db.execute(
+                "SELECT credit,webp FROM aliases JOIN pictures USING(photo) "
+                "WHERE dish=? AND name=?", (dish, key),
+            ).fetchone()
+            if row:
+                return dict(json.loads(row[0]), image=base64.b64encode(row[1]).decode("ascii"))
+    return {}
+
+
 def resolve(path, name, dish):
+    photo = bundled(name, dish)
+    if photo:
+        return photo
     name = " ".join(name.casefold().split())
     if not dish:
         name = canonical(name)

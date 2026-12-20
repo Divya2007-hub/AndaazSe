@@ -80,6 +80,11 @@ def install(app, connection, directory, owner):
         selected = [x[0] for x in db.execute("SELECT source FROM publications WHERE slug=?", (slug,))]
         return dict(json.loads(design), slug=slug, selected=selected)
 
+    @app.get("/library/food-image")
+    def food_image(name: str, dish: bool = False):
+        from ..integrations.food_images import bundled
+        return bundled(name, dish)
+
     @app.get("/library/profile")
     def profile(request: Request):
         uid = account(request)
