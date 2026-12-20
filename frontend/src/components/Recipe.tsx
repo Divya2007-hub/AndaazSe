@@ -188,6 +188,7 @@ export function Ingredients({
   ) {
     const item = s.estimation.batch?.items[index];
     const ref = s.estimation.ledger[name]?.reference;
+    const shown = bilingual(amount(q, u, item?.upper), locale, true);
     return (
       <li
         key={key}
@@ -234,11 +235,15 @@ export function Ingredients({
         {visual && index >= 0 ? (
           visual(
             index,
-            bilingual(amount(q, u, item?.upper), locale, true) || "Set amount",
+            shown
+              ? shown + (suggested ? " · Suggested" : "")
+              : item?.phrase
+                ? printAmount(item, locale)
+                : "Set amount",
           )
         ) : (
           <div className="measure">
-            {bilingual(amount(q, u, item?.upper), locale, true) ||
+            {shown ||
               (/to taste|स्वाद अनुसार|स्वादानुसार|as required/i.test(phrase)
                 ? "Adjust to taste"
                 : extra && item

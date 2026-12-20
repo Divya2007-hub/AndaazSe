@@ -360,10 +360,12 @@ export function printAmount(item: Part, locale = "en") {
       : locale === "gu"
         ? gu + " (" + en + ")"
         : en;
+  if (/to taste|स्वाद\s*(?:अनुसार|ानुसार)|swa+d|svaad|સ્વાદ/i.test(item.phrase || ""))
+    return phrase("To taste", "स्वादानुसार", "સ્વાદ મુજબ");
+  if (/as needed|as required|आवश्यक|जरूरत|ज़रूरत|zar(?:u|oo)rat/i.test(item.phrase || ""))
+    return phrase("As needed", "आवश्यकतानुसार", "જરૂર મુજબ");
   if (/थोड़|thod[ai]|thora|slightly|a little|थोड़|થોડ/i.test(item.phrase || ""))
     return phrase("A little", "थोड़ा सा", "થોડું");
-  if (/to taste|स्वादानुसार/i.test(item.phrase || ""))
-    return phrase("To taste", "स्वादानुसार", "સ્વાદ મુજબ");
   return item.role === "conditional"
     ? phrase("As needed", "आवश्यकतानुसार", "જરૂર મુજબ")
     : "Amount unspecified";

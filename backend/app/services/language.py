@@ -149,7 +149,7 @@ DISH = r"ગાજરનો હલવો|besan ladoo|khaman dhokla|dhokla|ढो
 MEASURE = re.compile(
     r"(?<!\S)(\d{1,8}(?:\.\d{1,6})?)( 100)?\s*(kg|g|ml|litre|tsp|tbsp)(?!\S)"
 )
-UNCLEAR = r"zara sa|itna sa|andaz se|zarurat|થોડ|અંદાજ|ચમચી|વાટકી|as required|to taste|जरूरत|ज़रूरत|bowl|cup|katori|thod[ai]|mutthi|chutki|katora|chamach|swad|swaad|andaaz|andaz|handful|pinch|some|little|spoon|थोड़|चुटकी|कटोर|मुट्ठी|चम्मच|स्वाद|अंदाज"
+UNCLEAR = r"आवश्यक|as needed|zara sa|itna sa|andaz se|zarurat|થોડ|અંદાજ|ચમચી|વાટકી|as required|to taste|जरूरत|ज़रूरत|bowl|cup|katori|thod[ai]|mutthi|chutki|katora|chamach|swad|swaad|andaaz|andaz|handful|pinch|some|little|spoon|थोड़|चुटकी|कटोर|मुट्ठी|चम्मच|स्वाद|अंदाज"
 CHANGE = r"^(?:no\b|nahi|nahin|actually|correct|instead|नहीं|सुधार)"
 STEP = r"\b(?:chop|grate|roast|mix|stir|boil|simmer|cook|fry|bhuno|bhun|ubaal|ubalo|kaat|milao|hilao|kas|pakao|knead|saute|grating|chopped|grated|roasted|stirred|mixed|boiled|simmered|chopping|stirring|mixing|boiling|simmering|roasting)\b|भून|उबाल|मिला|काट|कद्दूकस|चलाओ|पकाओ|jab tak|jab ghee|until |होने तक|जब "
 OBS = r"smells?|aroma|fragrant|consistency|silky|glossy|turns? golden|looks? (?:thick|dark|dry|ready)|softened|गाढ़ा|महक|खुशबू|सुनहरा|नरम है|sookh gaya|sukh gaya|सूख गया|alag ho gaya|अलग हो गया|has thickened|is golden|taiyar hai|तैयार है|is ready"

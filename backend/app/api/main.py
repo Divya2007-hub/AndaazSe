@@ -4,6 +4,7 @@ import sqlite3
 from collections import defaultdict
 from decimal import Decimal
 from uuid import UUID
+from weakref import WeakValueDictionary
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
@@ -106,9 +107,17 @@ def create_workspace(path, published=None):
             sid, Event(action="undo", target=target, **body.model_dump())
         )
 
+    # Retrying after a dropped HTTP response must not start a second model
+    # request or append a second completion. Different sessions stay independent.
+    completion_locks = WeakValueDictionary()
+
     @app.post("/sessions/{sid}/complete")
     async def complete(sid: UUID, body: Input):
-        return await append(sid, Event(action="complete", **body.model_dump()))
+        async with completion_locks.setdefault(sid, asyncio.Lock()):
+            current = read(sid, persist=False)
+            if current["complete"]:
+                return current
+            return await append(sid, Event(action="complete", **body.model_dump()))
 
     @app.websocket("/sessions/{sid}/ws")
     async def stream(ws: WebSocket, sid: UUID):

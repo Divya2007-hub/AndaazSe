@@ -71,6 +71,7 @@ def infer(request, preview, execute, consent=False):
 
     agent = Agent(
         name="Transcription Understanding",
+        retry_strategy=None,
         model=model,
         tools=[reconstruct_recipe],
         tool_executor=SequentialToolExecutor(),

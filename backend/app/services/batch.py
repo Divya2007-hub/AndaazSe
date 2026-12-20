@@ -233,6 +233,16 @@ def summarize(state, directions, ledger, unknown, estimates):
     return {"items": result, "optional": missing, "covered": reviewable}
 
 
+ADJUST = re.compile(
+    r"to taste|स्वाद|sw[a]+d|svaad|સ્વાદ|as (?:needed|required)|if needed|optional|"
+    r"ज़रूरत|जरूरत|आवश्यक|zar(?:u|oo)rat|as necessary", re.I
+)
+SMALL = re.compile(
+    r"\b(?:a little|a bit|tiny bit|a splash|a dash|thod[ai]|thor[ai]|itn[ai]|zara sa)\b|"
+    r"थो[डड़]़?[ाी]|इतना|ज़?रा सा|થોડ", re.I
+)
+
+
 def finish_batch(batch, conversation, portions):
     """Apply technique ratios only to unresolved rows with one explicit, compatible anchor."""
     items = batch["items"]
@@ -294,7 +304,10 @@ def finish_batch(batch, conversation, portions):
             or not base["spoken_quantity"]
             or base["estimated"]
             or base["unit"] not in {"g", "ml", "cup", "tbsp", "tsp", "bowl"}
-            or re.search(r"to taste|स्वाद|as needed", row["phrase"], re.IGNORECASE)
+            or row.get("spoken_quantity")
+            or row.get("role") in {"optional", "conditional"}
+            or ADJUST.search(row.get("phrase") or "")
+            or (target not in explicit and SMALL.search(row.get("phrase") or ""))
         ):
             continue
         value = D(base["spoken_quantity"]) * D(factor)
@@ -330,13 +343,16 @@ def finish_batch(batch, conversation, portions):
         phrase = row.get("phrase") or ""
         if (row.get("quantity") or row.get("spoken_quantity") or row.get("upper")
                 or row.get("role") in {"optional", "conditional"}
-                or re.search(r"to taste|स्वाद|as needed|if needed|optional|ज़रूरत|जरूरत|સ્વાદ", phrase, re.I)
-                or not re.search(r"\b(?:a little|a bit|tiny bit|thod[ai]|thor[ai]|itn[ai])\b|थो[डड़]़?[ाी]|इतना|થોડ", phrase, re.I)):
+                or ADJUST.search(phrase) or not SMALL.search(phrase)):
             continue
         value, unit = choices.pop()
         row.update(quantity=practical(value, unit), unit=unit, estimated=True,
                    note="Suggested small amount · confirm for this batch")
     for item in items:
+        if not item["quantity"] and ADJUST.search(item.get("phrase") or ""):
+            item["note"] = ("Adjust to taste, starting with a small amount."
+                            if re.search(r"taste|स्वाद|sw[a]+d|svaad|સ્વાદ", item["phrase"], re.I)
+                            else "Add gradually only as needed.")
         item["status"] = (
             "NEEDS_CONFIRMATION"
             if not item["quantity"]

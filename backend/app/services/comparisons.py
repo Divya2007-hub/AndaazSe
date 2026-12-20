@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from decimal import Decimal as D, InvalidOperation
 from statistics import median
 
-from .batch import practical
+from .batch import ADJUST, practical
 from .measures import canonical, VOLUME
 
 CHAI = {"masala chai", "masala tea", "spiced tea", "chai", "milk tea", "मसाला चाय", "चाय", "tea"}
@@ -87,7 +87,8 @@ def suggest(items, dish, published):
             (chai and name(row) == "tea" and row.get("estimated") and row.get("unit") == "ml"))
         and not row.get("spoken_quantity") and counts[name(row)] == 1
         and not row.get("upper") and row.get("role") not in {"optional", "conditional"}
-        and not re.search(r"to taste|as required|as needed|स्वाद|સ્વાદ|twice|double|half",
+        and not ADJUST.search(row.get("phrase") or "")
+        and not re.search(r"twice|double|half",
                           row.get("phrase") or "", re.I)
     ]
     if not current or not targets or not (title or chai):

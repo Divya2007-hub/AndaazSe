@@ -36,6 +36,8 @@ FRACTIONS = {
     "paanch": "5",
     "aadha": "0.5",
     "aadhi": "0.5",
+    "adhi": "0.5",
+    "आधी": "0.5",
     "डेढ": "1.5",
     "डेढ़": "1.5",
     "derh": "1.5",
@@ -52,7 +54,7 @@ OPTION = re.compile(
     r"\b(?:optional(?:ly)?|if desired|if you (?:like|want)|can also add|chahe|chaho)\b|वैकल्पिक|चाहें|चाहो|डाल सकते|चाहिए तो"
 )
 CONDITION = re.compile(
-    r"\b(?:if|unless|agar|yadi|as needed|only when)\b|अगर|यदि|ज़रूरत पड़|जरूरत पड़"
+    r"\b(?:if|unless|agar|yadi|as needed|only when)\b|अगर|यदि|ज़रूरत पड़|जरूरत पड़|आवश्यकता\s*(?:अनुसार|नुसार|के)|जरूरत के हिसाब|ज़रूरत के हिसाब|zaroorat ke|zarurat ke|as required"
 )
 
 
@@ -91,8 +93,12 @@ def tokens(s):
 
 def parse(s):
     s = tokens(s)
-    if s in ("मुट्ठी भर", "mutthi bhar", "handful", "1 handful", "1 मुट्ठी भर"):
-        return dict(quantity="1", unit="handful")
+    informal = re.fullmatch(
+        rf"(?:({NUMBER}) )?(pinch(?:es)?|chutki|चुटकी|handfuls?|mutthi|muthi|मुट्ठी|मुठ्ठी)(?: भर| bhar)?", s
+    )
+    if informal and D(informal[1] or "1") > 0:
+        unit = "pinch" if informal[2].startswith(("pinch", "chutki", "चुटकी")) else "handful"
+        return dict(quantity=fmt(informal[1] or "1"), unit=unit)
     m = re.fullmatch(rf"({NUMBER})(?: {RANGE} ({NUMBER}))?(?: (\S+))?", s)
     if not m or not D(m[1]):
         return {}
@@ -226,6 +232,8 @@ def decorate(batch, extras, conversation):
             item["estimated"] = False
             item["status"] = "NEEDS_CONFIRMATION"
             item["note"] = "Approximate spoken range. Check before saving."
+        if item["unit"] == "pinch":
+            item["note"] = "A pinch varies. Adjust gradually or calibrate your measure."
         if item["unit"] == "handful":
             item["note"] = "Hand sizes vary. Calibrate or enter a measured amount."
     present = {i["ingredient"] for i in batch["items"]}

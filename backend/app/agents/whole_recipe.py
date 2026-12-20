@@ -1,10 +1,14 @@
 """One consented Gemini tool call per finished conversation, never per state read."""
 
+import asyncio
 import hashlib
 import json
 import logging
 import os
 import re
+import time
+from collections import deque
+from threading import Lock
 from uuid import UUID, uuid5
 
 from strands import Agent, tool
@@ -47,7 +51,11 @@ suggestions: optional missing actions strongly supported by technique, 'before s
 Use 1-based positions, N+1 to append. No numeric values or new ingredients here. Never imply they were spoken.
 small_amounts: For an ingredient explicitly described as a little, thoda sa, itna sa, थोड़ा सा or similar,
 give one conservative culinary estimate for this batch as 'English ingredient|decimal amount|g, ml or tsp'.
-Use the dish, technique and batch size. Only suggest when the context supports a small amount.
+Use the ingredient type (potent spices vs liquids vs fats), technique, servings and measured batch anchors.
+For thoda sa, thodi si, zara sa, a splash or a little, give a practical starting amount when supported.
+Keep pinch/chutki bhar, handful/mutthi bhar and half bowl/aadhi katori as original measures.
+Keep swad anusar, स्वाद अनुसार and to taste qualitative. Mark आवश्यकतानुसार, zarurat ke hisab se
+and as needed conditional. Never turn a conditional addition into a batch total.
 Never add ingredients, estimate optional extras, or fill in to-taste instructions. Return [] if unsure.
 Keep this estimate separate from the spoken fields.
 ratios: ONLY for ingredients already mentioned with unknown amounts. Each string is
@@ -92,8 +100,8 @@ def fingerprint(lines):
     return hashlib.sha256(json.dumps(lines).encode()).hexdigest()
 
 
-def infer(lines):
-    model, model_id = gemini.create(final=True)
+def infer(lines, *, requested=None):
+    model, model_id = gemini.create(final=True, requested=requested)
     result = {}
 
     @tool
@@ -236,6 +244,7 @@ def infer(lines):
 
     agent = Agent(
         name="Recipe Assembly",
+        retry_strategy=None,
         model=model,
         tools=[reconstruct_recipe],
         tool_executor=SequentialToolExecutor(),
@@ -243,15 +252,19 @@ def infer(lines):
         callback_handler=None,
         load_tools_from_directory=False,
     )
-    agent(
-        json.dumps(
-            {str(i): text for i, (_, text) in enumerate(lines, 1)}, ensure_ascii=False
-        )
+    payload = json.dumps(
+        {str(i): text for i, (_, text) in enumerate(lines, 1)}, ensure_ascii=False
     )
+
+    async def invoke():
+        await asyncio.wait_for(agent.invoke_async(payload), timeout=40 if model_id != gemini.FLASH else 25)
+
+    asyncio.run(invoke())
     blocks = [b for m in agent.messages for b in m["content"]]
     calls = [b["toolUse"] for b in blocks if "toolUse" in b]
     if (
         not result
+        or not result["rows"]
         or len(calls) != 1
         or not any(
             b.get("toolResult", {}).get("toolUseId") == calls[0]["toolUseId"]
@@ -261,6 +274,58 @@ def infer(lines):
     ):
         raise ValueError("No successful final tool call")
     return result
+
+
+class HeliumWindow:
+    """Single-worker burst guard. Google remains authoritative across restarts."""
+
+    def __init__(self):
+        self.lock = Lock()
+        self.calls = deque()
+        self.until = 0
+
+    def claim(self):
+        with self.lock:
+            now = time.monotonic()
+            while self.calls and now - self.calls[0] >= 86400:
+                self.calls.popleft()
+            if now < self.until or len(self.calls) >= 30:
+                return False
+            if len(self.calls) >= 5 and now - self.calls[-5] < 60:
+                return False
+            self.calls.append(now)
+            return True
+
+    def throttled(self):
+        with self.lock:
+            self.until = time.monotonic() + 60
+
+
+helium = HeliumWindow()
+
+
+def resolve(cloud, sid, lines):
+    """Charge every attempt against the existing per-session call limit."""
+    for index, name in enumerate(gemini.final_models()):
+        high = name in {"gemini-helium", "gemini-4-helium"}
+        if high and not helium.claim():
+            continue
+        cloud.reserve(sid, "calls")
+        try:
+            result = infer(lines, requested=name) if index else infer(lines)
+            if not (result.get("dish") and isinstance(result.get("rows"), list) and result.get("steps")
+                    and result.get("model")):
+                raise ValueError("Incomplete recipe")
+            return result
+        except Exception as exc:
+            if high and (getattr(exc, "code", None) == 429 or
+                         re.search("throttl|quota|resource.exhausted|429", type(exc).__name__ + str(exc), re.I)):
+                helium.throttled()
+            if name == gemini.FLASH:
+                raise
+            logging.getLogger(__name__).warning(
+                "Primary recipe reasoning failed (%s), trying Flash-Lite", type(exc).__name__
+            )
 
 
 def prepare(cloud, sid):
@@ -283,8 +348,7 @@ def prepare(cloud, sid):
                 ).fetchone()
             ):
                 return
-        cloud.reserve(sid, "calls")
-        analysis = infer(lines)
+        analysis = resolve(cloud, sid, lines)
         with cloud.db() as db:
             if fingerprint(transcript(db, sid)) != digest:
                 return
@@ -404,6 +468,15 @@ def merge(db, sid, state, result, records):
             prior = clean(old["ingredient"])
             if not prior:
                 return False
+            # A dictionary match on the last word of a compound may have
+            # misidentified its variety. Only refine the same measured mention.
+            if (not old.get("_bound") and len(noun.split()) > 1
+                    and noun in clean(source[seg]) and prior in foods(noun)
+                    and row.get("quantity") and old.get("quantity") == row["quantity"]
+                    and old.get("unit") == row.get("unit")
+                    and sum(r["segment"] == seg for r in analysis["rows"]) == 1
+                    and not re.search(r" and | और | aur |,|;", source[seg], re.I)):
+                return True
             if (
                 noun.endswith(" " + prior) or row["ingredient"].endswith(" " + prior)
             ) and prior in noun:

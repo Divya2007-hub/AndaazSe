@@ -63,12 +63,20 @@ def select(names, configured):
     return max(matches, key=lambda m: (int(m[1]), int(m[2] or 0), bool(m[3])))[0]
 
 
-def create(*, final=False):
+FLASH = "gemini-3.1-flash-lite"
+
+
+def final_models():
+    primary = os.getenv("ANDAAZ_FINAL_MODEL", FLASH).strip().removeprefix("models/")
+    return tuple(dict.fromkeys((primary or FLASH, FLASH)))
+
+
+def create(*, final=False, requested=None):
     args = credentials()
     name = select(
         available(args),
         (
-            os.getenv("ANDAAZ_FINAL_MODEL", "gemini-3.1-flash-lite")
+            requested or final_models()[0]
             if final
             else os.getenv("ANDAAZ_MODEL", "gemini-3.1-flash-lite")
         ).strip(),
@@ -77,6 +85,8 @@ def create(*, final=False):
         model_id=name,
         client_args=args,
         params={
+            **({"thinking_config": {"thinking_level": "HIGH"}}
+               if final and name in {"gemini-helium", "gemini-4-helium"} else {}),
             "max_output_tokens": 8192 if final else 1024,
             "tool_config": {
                 "function_calling_config": {

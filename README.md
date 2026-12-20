@@ -237,7 +237,7 @@ Edit the ignored root `.env` using [.env.example](.env.example) as a starting po
 ANDAAZ_PROVIDER=gemini
 ANDAAZ_FINAL_PROVIDER=gemini
 ANDAAZ_MODEL=gemini-3.1-flash-lite
-ANDAAZ_FINAL_MODEL=gemini-3.1-flash-lite
+ANDAAZ_FINAL_MODEL=gemini-helium
 GEMINI_API_KEY=<your-server-side-key>
 AWS_PROFILE=<your-local-aws-profile>
 AWS_REGION=us-east-1
@@ -245,6 +245,8 @@ S3_BUCKET_NAME=<your-approved-private-bucket>
 GOOGLE_CLIENT_ID=<your-web-client-id>
 GOOGLE_CLIENT_SECRET=<your-web-client-secret>
 ```
+
+Helium uses HIGH thinking only for consented whole-recipe reasoning. Routine processing uses Flash-Lite. A failed primary attempt falls back once to Gemini 3.1 Flash-Lite within the session budget, then to local rules. The single worker limits Helium to five attempts per minute and 30 per rolling day in memory. Restarting resets these local counters. Google enforces the actual shared project quotas.
 
 Register `http://127.0.0.1:5173/api/auth/social/google/callback` for local Google sign-in. Use the same hostname throughout the flow.
 
